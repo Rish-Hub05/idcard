@@ -1,0 +1,26 @@
+// Public: what the registration page needs (no personal data).
+import { getMeta } from './_lib/db.js';
+import { ok, fail, onlyMethods } from './_lib/util.js';
+
+export default async function handler(req, res) {
+  if (!onlyMethods(req, res, ['GET'])) return;
+  try {
+    const s = (await getMeta('settings', {})) || {};
+    ok(res, {
+      open: s.regOpen !== false,
+      org: s.org || 'J.V. ENTERPRISES',
+      subtitle: s.subtitle || '',
+      event: s.event || '',
+      eventDate: s.eventDate || '',
+      title: s.regTitle || 'Videographer Registration',
+      note: s.regNote || '',
+      closedNote: s.regClosedNote || 'Registration is closed right now. Please contact the organiser.',
+      color: s.color || '#7a1f1f',
+      accent: s.accent || '#f2b705',
+      logo: s.logo || null,
+    });
+  } catch (e) {
+    console.error(e);
+    fail(res, 500, 'Server error');
+  }
+}

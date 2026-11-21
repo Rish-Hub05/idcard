@@ -1,0 +1,18 @@
+{
+  "name": "jv-idcard-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-registration + admin dashboard + ID card printing (MongoDB Atlas, Cloudinary, Vercel)",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "dev:demo": "DB_MOCK=1 CLOUDINARY_MOCK=1 ADMIN_PASSWORD=demo1234 SESSION_SECRET=local-demo-secret-0123456789 node dev-server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cloudinary": "^2.5.1",
+    "mongodb": "^6.10.0"
+  }
+}
