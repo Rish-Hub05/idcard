@@ -24,6 +24,7 @@ export default async function handler(req, res) {
     doc.issuedAt = b.issuedAt ? clean(b.issuedAt, 40) : null;
     doc.extra = {};
     if (b.extra && typeof b.extra === 'object') for (const [k, v] of Object.entries(b.extra).slice(0, 20)) doc.extra[clean(k, 40)] = clean(v, 200);
+    doc.duties = Array.isArray(b.duties) ? b.duties.slice(0, 60).map((d) => ({ sid: clean(d?.sid, 40), centre: clean(d?.centre, 20) })).filter((d) => d.sid && d.centre) : [];
     doc.photo = existing?.photo || null;
     doc.photoPublicId = existing?.photoPublicId || null;
     if (typeof b.photo === 'string' && b.photo.startsWith('data:')) {

@@ -6,12 +6,13 @@ export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['GET'])) return;
   if (!requireAdmin(req, res)) return;
   try {
-    const [recs, settings, centres] = await Promise.all([
+    const [recs, settings, centres, sessions] = await Promise.all([
       (await people()).find({}, { projection: { _id: 0 } }).sort({ order: 1 }).toArray(),
       getMeta('settings', null),
       getMeta('centres', null),
+      getMeta('sessions', null),
     ]);
-    ok(res, { recs, settings, centres });
+    ok(res, { recs, settings, centres, sessions });
   } catch (e) {
     console.error(e);
     fail(res, 500, 'Could not load data');

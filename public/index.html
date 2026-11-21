@@ -14,7 +14,8 @@ body{margin:0;font-family:Inter,'Noto Sans Devanagari',system-ui,sans-serif;back
 .top img{height:56px;background:#fff;border-radius:10px;padding:4px;margin-bottom:8px}
 .top h1{margin:0;font-size:24px;font-weight:800;letter-spacing:.01em}
 .top .sub{opacity:.85;font-size:14px;margin-top:2px}
-.strip{background:var(--a);color:#111;text-align:center;font-weight:800;padding:9px 12px;font-size:15px}
+.strip{background:var(--a);color:#111;text-align:center;font-weight:800;padding:10px 12px;font-size:16px;line-height:1.35}
+[hidden]{display:none!important}
 main{max-width:620px;margin:0 auto;padding:18px 14px 60px}
 .ev{text-align:center;color:var(--c);font-weight:700;margin:4px 0 2px}
 .evd{text-align:center;color:var(--mute);font-size:14px;margin-bottom:14px}
@@ -126,7 +127,7 @@ async function init(){
   try{const r=await fetch('/api/config');c=await r.json();if(!r.ok)throw 0}catch(e){$('#loading').textContent='Could not load the form. Check your internet and refresh.';return}
   document.documentElement.style.setProperty('--c',c.color);document.documentElement.style.setProperty('--a',c.accent);
   $('#org').textContent=c.org;$('#orgName2').textContent=c.org;$('#subtitle').textContent=c.subtitle;$('#title').textContent=c.title;
-  $('#event').textContent=c.event;$('#eventDate').textContent=c.eventDate;document.title=c.title+' – '+c.org;
+  $('#event').textContent=c.event;$('#eventDate').textContent=c.eventDate;$('#event').hidden=!c.event;$('#eventDate').hidden=!c.eventDate;document.title=c.title+' – '+c.org;
   if(c.logo){$('#logo').src=c.logo;$('#logo').hidden=false}
   $('#foot').textContent=c.org+(c.subtitle?' · '+c.subtitle:'');
   $('#loading').hidden=true;

@@ -133,6 +133,9 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
 .api-only{display:none}body.api .api-only{display:inline-flex}body.api .local-only{display:none!important}
 .newbadge{background:#2563eb;color:#fff;border-radius:20px;font-size:11px;padding:1px 7px;margin-left:4px}
 .linkbox{display:flex;gap:8px}.linkbox input{flex:1;font-size:14px}
+.sestbl{width:100%;border-collapse:collapse}.sestbl td,.sestbl th{padding:7px 8px;border-bottom:1px solid var(--line);font-size:13px}
+.sestbl input,.sestbl select{padding:6px 8px;font-size:13px}
+.shiftpill{display:inline-block;background:var(--brand-soft);color:var(--brand);border-radius:6px;padding:1px 6px;font-weight:700;font-size:11px;margin-right:4px}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .cbox{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
 .cbox .code{font-weight:800;color:var(--brand)}
@@ -152,7 +155,7 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
   <nav>
     <button data-v="quick" class="on">🖨 Print cards</button>
     <button data-v="records">👥 Videographers<span class="newbadge" id="navNew" hidden></span></button>
-    <button data-v="centres">🏫 Exam centres</button>
+    <button data-v="centres">🏫 Centres &amp; shifts</button>
     <button data-v="design">🎨 Card design</button>
   </nav>
 </header>
@@ -175,6 +178,7 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
     <button class="btn sm" id="selAssigned">Select all with a centre</button>
     <button class="btn sm" id="selNone">Clear selection</button>
     <button class="btn sm" id="markReviewed" hidden>✓ Mark selected as reviewed</button>
+    <span class="sesPick" style="margin-left:8px" hidden>Date &amp; shift: <select id="activeSes" style="width:auto;max-width:250px"></select></span>
     <span style="margin-left:8px">Assign selected to:</span>
     <select id="bulkCentre" style="width:auto;max-width:260px"></select>
     <span id="selInfo" style="margin-left:auto"></span>
@@ -187,6 +191,13 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
 
 <!-- CENTRES -->
 <section id="v-centres" class="view">
+  <div class="card" style="margin-bottom:16px">
+    <div class="row" style="justify-content:space-between">
+      <div><b style="font-size:16px">📅 Exam dates &amp; shifts</b><div class="small muted">Add each exam day and its shifts. Then assign people per shift on the Videographers tab. Leave empty if the exam has only one session.</div></div>
+      <div class="row"><button class="btn" id="sesAddDay">＋ Add a day (2 shifts)</button><button class="btn" id="sesAdd">＋ Add one shift</button><button class="btn danger" id="sesClear">🗑 Remove all</button></div>
+    </div>
+    <div id="sesList" style="margin-top:12px"></div>
+  </div>
   <div class="toolbar">
     <div class="grow muted small">Each card shows the videographer's exam centre. Change assignments on the Videographers tab (dropdown per person).</div>
     <button class="btn" id="btnCentreImport">⬆ Import centre list</button>
@@ -282,6 +293,19 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
         <label class="f"><input type="checkbox" data-s="showCentre"> Show exam centre on front</label>
       </details>
 
+      <details open><summary>📅 Dates &amp; shifts on the card</summary>
+        <div class="small muted" style="margin:6px 0">Used when you add exam dates &amp; shifts on the Centres &amp; shifts tab.</div>
+        <label class="f">Cards to print</label>
+        <div class="seg" style="flex-direction:column;align-items:stretch">
+          <label><input type="radio" name="cm" value="person" data-s="cardMode"> One card per person – lists all their dates &amp; shifts</label>
+          <label><input type="radio" name="cm" value="centre" data-s="cardMode"> One card per centre – separate card if a person works at 2 centres</label>
+          <label><input type="radio" name="cm" value="duty" data-s="cardMode"> One card per shift – separate card for every date &amp; shift</label>
+        </div>
+        <label class="f"><input type="checkbox" data-s="showDuties"> Show date &amp; shift on the card</label>
+        <label class="f"><input type="checkbox" data-s="dutyTime"> Show shift timings</label>
+        <label class="f">Date style</label><select data-s="dutyDateFmt"><option value="dmy">17/11/2026</option><option value="dm">17 Nov</option><option value="wdm">Tue, 17 Nov</option><option value="long">17 November 2026</option></select>
+      </details>
+
       <details><summary>↩️ Back side</summary>
         <label class="f"><input type="checkbox" data-s="back"> Print a back side</label>
         <label class="f"><input type="checkbox" data-s="showQR"> QR code on back (name, mobile, centre)</label>
@@ -319,10 +343,11 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
     <div class="qbody">
       <div class="qtitle">Who needs a card?</div>
       <div class="qquick">
-        <button class="qbig" id="qAll"><b id="qAllN">0</b><span>Everyone with a centre</span></button>
+        <button class="qbig" id="qAll"><b id="qAllN">0</b><span id="qAllLbl">Everyone with a centre</span></button>
         <button class="qbig" id="qPending"><b id="qPendN">0</b><span>Not printed yet</span></button>
         <button class="qbig ghost" id="qClear"><b>✕</b><span>Clear selection</span></button>
       </div>
+      <div id="qSesWrap" hidden><div class="qlabel">Which date &amp; shift?</div><div class="qres" id="qSes"></div></div>
       <div class="qlabel">Or tap a centre</div>
       <div class="qtiles" id="qTiles"></div>
       <div class="qlabel">Or add one person</div>
@@ -434,9 +459,9 @@ const SELECT_ALIASES=['generateid','print','printid','select','selected','genera
 const DEFAULTS={org:'J.V. ENTERPRISES',subtitle:'Binani Ka Chowk, Bikaner',tagline:'VIDEOGRAPHER ID CARD',
  event:'RSSB Teaching Associate Exam 2026 · Paper-I',eventDate:'17/11/2026 · 11:00 AM – 12:00 PM',
  cardW:54,cardH:85.6,radius:0,paper:'A4',paperOrient:'p',paperW:210,paperH:297,layoutMode:'auto',cols:3,rows:3,gap:4,margin:8,photoScale:1,font:'Inter',
- ts:{org:1,title:1,exam:1,name:1,details:1,centre:1,footer:1,back:1},
- labels:{father:"Father's Name",mobile:'Mobile',policeStation:'Police Station',id:'ID No.',designation:'Designation',blood:'Blood Group',dob:'Date of Birth',email:'Email',aadhaar:'Aadhaar No.',pan:'PAN No.',voterId:'Voter ID',dl:'Driving Licence',gender:'Gender',age:'Age',centreTag:'EXAM CENTRE',photo:'Affix recent passport size photo',idText:'ID:',address:'Address',incharge:'Centre in-charge',instr:'Instructions'},
- color:'#7a1f1f',accent:'#f2b705',front:['father','mobile','policeStation'],showCentre:true,maskAadhaar:true,savedDesigns:[],activeDesign:'',showQR:true,idPrefix:'JV-',back:true,
+ ts:{org:1,title:1,exam:1,name:1,details:1,centre:1,duties:1,footer:1,back:1},
+ labels:{father:"Father's Name",mobile:'Mobile',policeStation:'Police Station',id:'ID No.',designation:'Designation',blood:'Blood Group',dob:'Date of Birth',email:'Email',aadhaar:'Aadhaar No.',pan:'PAN No.',voterId:'Voter ID',dl:'Driving Licence',gender:'Gender',age:'Age',centreTag:'EXAM CENTRE',multiTag:'EXAM DUTIES',photo:'Affix recent passport size photo',idText:'ID:',address:'Address',incharge:'Centre in-charge',instr:'Instructions'},
+ color:'#7a1f1f',accent:'#f2b705',front:['father','mobile','policeStation'],showCentre:true,maskAadhaar:true,cardMode:'person',showDuties:true,dutyTime:true,dutyDateFmt:'dmy',savedDesigns:[],activeDesign:'',showQR:true,idPrefix:'JV-',back:true,
  terms:'Valid only for the exam on 17/11/2026 at the centre printed on the front.\nCarry a government photo ID along with this card.\nFollow the instructions of the Centre Superintendent at all times.\nThis card is not transferable.',
  contact:'J.V. Enterprises, Binani Ka Chowk, Bikaner · Mob: 9214405751',signatory:'For J.V. Enterprises',logo:null,signature:null};
 const DPI=300; const PX=mm=>Math.round(mm/25.4*DPI);
@@ -452,6 +477,30 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function toast(m,ms=2600){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),ms)}
 const centreOf=code=>centres.find(c=>c.code===code);
+/* ---- dates & shifts ---- */
+let sessions=[];let activeSid='';let qSid='';
+const sessionOf=sid=>sessions.find(x=>x.sid===sid);
+const sesIdx=sid=>{const i=sessions.findIndex(x=>x.sid===sid);return i<0?999:i};
+function sortSessions(){sessions.sort((a,b)=>(a.date+(a.start||'')+a.name).localeCompare(b.date+(b.start||'')+b.name))}
+function fmtTime(t){if(!t)return '';const [h,m]=t.split(':').map(Number);if(isNaN(h))return t;const ap=h>=12?'PM':'AM';const hh=h%12||12;return `${hh}:${String(m||0).padStart(2,'0')} ${ap}`}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MONL=['January','February','March','April','May','June','July','August','September','October','November','December'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function fmtSesDate(d,f){if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return d||'';const [y,m,dd]=d.split('-').map(Number);const dt=new Date(y,m-1,dd);f=f||S.dutyDateFmt||'dmy';
+  if(f==='dm')return `${dd} ${MON[m-1]}`;if(f==='wdm')return `${WD[dt.getDay()]}, ${dd} ${MON[m-1]}`;if(f==='long')return `${dd} ${MONL[m-1]} ${y}`;return `${String(dd).padStart(2,'0')}/${String(m).padStart(2,'0')}/${y}`}
+function sesLabel(se,opts={}){if(!se)return '';const parts=[fmtSesDate(se.date,opts.fmt),se.name];const tm=se.start?(fmtTime(se.start)+(se.end?' – '+fmtTime(se.end):'')):'';if((opts.time??S.dutyTime!==false)&&tm)parts.push(tm);return parts.filter(Boolean).join(' · ')}
+const sesShort=se=>se?`${fmtSesDate(se.date,'dm')} · ${se.name}`:'';
+function dutiesOf(r){
+  if(!sessions.length)return r.centre?[{sid:'',centre:r.centre}]:[];
+  return (r.duties||[]).filter(d=>d.centre&&sessionOf(d.sid)).sort((a,b)=>sesIdx(a.sid)-sesIdx(b.sid));
+}
+const hasDuty=r=>dutiesOf(r).length>0;
+const dutyAt=(r,sid)=>sessions.length?((r.duties||[]).find(d=>d.sid===sid)||{}).centre||'':r.centre||'';
+const atCentre=(r,code,sid)=>dutiesOf(r).some(d=>d.centre===code&&(!sid||d.sid===sid));
+function setDuty(r,sid,centre){
+  if(!sessions.length||!sid){r.centre=centre;return}
+  r.duties=(r.duties||[]).filter(d=>d.sid!==sid&&sessionOf(d.sid));if(centre)r.duties.push({sid,centre});
+  const ds=dutiesOf(r);r.centre=ds[0]?ds[0].centre:'';
+}
+function clearAllDuties(r){const had=!!(r.centre||(r.duties&&r.duties.length));r.centre='';r.duties=[];return had}
 
 /* ================= storage ================= */
 let wq=Promise.resolve(); const enqueue=fn=>(wq=wq.then(fn).catch(e=>{console.error(e);toast('Save failed: '+(e.message||e.code||e))}));
@@ -463,9 +512,9 @@ function idbStore(){
     req.onsuccess=()=>{const d=req.result;const tx=(s,m)=>d.transaction(s,m).objectStore(s);
       const p=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
       res({kind:'local',
-        load:async()=>({recs:await p(tx('recs','readonly').getAll()),settings:await p(tx('kv','readonly').get('settings')),centres:await p(tx('kv','readonly').get('centres'))}),
+        load:async()=>({recs:await p(tx('recs','readonly').getAll()),settings:await p(tx('kv','readonly').get('settings')),centres:await p(tx('kv','readonly').get('centres')),sessions:await p(tx('kv','readonly').get('sessions'))}),
         saveRec:r=>p(tx('recs','readwrite').put(r)),delRec:id=>p(tx('recs','readwrite').delete(id)),
-        saveSettings:s=>p(tx('kv','readwrite').put(s,'settings')),saveCentres:c=>p(tx('kv','readwrite').put(c,'centres'))});};
+        saveSettings:s=>p(tx('kv','readwrite').put(s,'settings')),saveCentres:c=>p(tx('kv','readwrite').put(c,'centres')),saveSessions:c=>p(tx('kv','readwrite').put(c,'sessions'))});};
   });
 }
 async function cloudStore(){
@@ -474,27 +523,28 @@ async function cloudStore(){
   if(!db||!user) return null;
   const id=await user.id(); if(!id) return null;
   const col=db.doc('data/users/'+id+'/profile').collection('records');
-  const setDoc=db.doc('data/users/'+id+'/settings'), cenDoc=db.doc('data/users/'+id+'/centres');
+  const setDoc=db.doc('data/users/'+id+'/settings'), cenDoc=db.doc('data/users/'+id+'/centres'), sesDoc=db.doc('data/users/'+id+'/sessions');
   return {kind:'cloud',
     load:async()=>{
       const t=new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),10000));
-      const [snap,s,c]=await Promise.race([Promise.all([col.limit(1000).get(),setDoc.get(),cenDoc.get()]),t]);
-      return {recs:snap.docs.map(d=>d.data()),settings:s.exists?s.data():null,centres:c.exists?c.data().list:null};
+      const [snap,s,c,ss]=await Promise.race([Promise.all([col.limit(1000).get(),setDoc.get(),cenDoc.get(),sesDoc.get()]),t]);
+      return {recs:snap.docs.map(d=>d.data()),settings:s.exists?s.data():null,centres:c.exists?c.data().list:null,sessions:ss.exists?ss.data().list:null};
     },
     saveRec:r=>col.doc(r.rid).set(JSON.parse(JSON.stringify(r))),
     delRec:rid=>col.doc(rid).delete(),
     saveSettings:s=>setDoc.set(JSON.parse(JSON.stringify(s))),
-    saveCentres:c=>cenDoc.set({list:JSON.parse(JSON.stringify(c))})};
+    saveCentres:c=>cenDoc.set({list:JSON.parse(JSON.stringify(c))}),saveSessions:c=>sesDoc.set({list:JSON.parse(JSON.stringify(c))})};
 }
 const API=!!window.API_MODE;
 async function apiFetch(url,opt={}){const r=await fetch(url,{credentials:'same-origin',...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
   if(r.status===401){showLogin();throw new Error('Not logged in')}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('Server error '+r.status));return d}
 function apiStore(){return {kind:'api',
-  load:async()=>{const d=await apiFetch('/api/admin/data');return {recs:d.recs||[],settings:d.settings,centres:d.centres}},
+  load:async()=>{const d=await apiFetch('/api/admin/data');return {recs:d.recs||[],settings:d.settings,centres:d.centres,sessions:d.sessions}},
   saveRec:async r=>{const d=await apiFetch('/api/admin/record?rid='+encodeURIComponent(r.rid),{method:'PUT',body:JSON.stringify(r)});if(d.photo!==undefined&&r.photo!==d.photo){r.photo=d.photo;renderTable()}},
   delRec:rid=>apiFetch('/api/admin/record?rid='+encodeURIComponent(rid),{method:'DELETE'}),
   saveSettings:v=>apiFetch('/api/admin/meta?key=settings',{method:'PUT',body:JSON.stringify({value:v})}),
-  saveCentres:c=>apiFetch('/api/admin/meta?key=centres',{method:'PUT',body:JSON.stringify({list:c})})}}
+  saveCentres:c=>apiFetch('/api/admin/meta?key=centres',{method:'PUT',body:JSON.stringify({list:c})}),
+  saveSessions:c=>apiFetch('/api/admin/meta?key=sessions',{method:'PUT',body:JSON.stringify({list:c})})}}
 function showLogin(){$('#login').classList.add('on');setTimeout(()=>$('#loginPw').focus(),50)}
 $('#loginForm').onsubmit=async e=>{e.preventDefault();$('#loginErr').textContent='';
   try{const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('#loginPw').value})});const d=await r.json().catch(()=>({}));
@@ -520,9 +570,10 @@ async function initStore(){
   if(data&&data.settings){S={...DEFAULTS,...data.settings};if(!data.settings.cardW&&data.settings.orientation==='landscape'){S.cardW=85.6;S.cardH=54;S.cols=2;S.rows=5}}
   S.ts={...DEFAULTS.ts,...(S.ts||{})};S.labels={...DEFAULTS.labels,...(S.labels||{})};
   if(data&&data.centres&&data.centres.length) centres=data.centres;
+  if(data&&data.sessions&&data.sessions.length) sessions=data.sessions;
   if(data&&data.recs&&data.recs.length) records=data.recs.sort((a,b)=>(a.order||0)-(b.order||0));
   if(!S.seeded){seed();S.seeded=true;saveSettingsNow()}else if(fromMirror)saveSettingsNow();
-  records.filter(r=>r.centre).forEach(r=>selected.add(r.rid));
+  records.filter(hasDuty).forEach(r=>selected.add(r.rid));activeSid=sessions[0]?sessions[0].sid:'';
   bindDesign();renderAll();
   if(API){setInterval(()=>{if(document.visibilityState==='visible'&&!document.querySelector('.modal.on'))refreshFromServer(true)},45000)}
 }
@@ -542,9 +593,13 @@ $('#btnShare').onclick=()=>{
     <div style="text-align:center;margin:14px 0" id="regQr"></div>
     <label class="f"><input type="checkbox" id="regOpen" ${S.regOpen!==false?'checked':''}> Registration is open</label>
     <label class="f">Form heading</label><input type="text" id="regTitle" value="${esc(S.regTitle||'Videographer Registration')}">
+    <label class="f"><input type="checkbox" id="regShowEvent" ${S.regShowEvent?'checked':''}> Show exam name &amp; date on the form</label>
+    <div id="regEvBox" ${S.regShowEvent?'':'hidden'}><label class="f">Exam name line</label><input type="text" id="regEvent" value="${esc(S.regEvent??S.event??'')}">
+    <label class="f">Date line</label><input type="text" id="regEventDate" value="${esc(S.regEventDate??S.eventDate??'')}" placeholder="e.g. 17 &amp; 18 Nov 2026 · 2 shifts daily"></div>
     <label class="f">Message on the form (optional)</label><textarea id="regNote" placeholder="e.g. Last date 15 Nov. Bring original Aadhaar on exam day.">${esc(S.regNote||'')}</textarea>`,
-   [['Save',()=>{S.regOpen=$('#regOpen').checked;S.regTitle=$('#regTitle').value.trim();S.regNote=$('#regNote').value.trim();saveSettingsNow();toast(S.regOpen?'Registration is open':'Registration closed')},'pri'],['Close']]);
+   [['Save',()=>{S.regOpen=$('#regOpen').checked;S.regTitle=$('#regTitle').value.trim();S.regNote=$('#regNote').value.trim();S.regShowEvent=$('#regShowEvent').checked;S.regEvent=$('#regEvent').value.trim();S.regEventDate=$('#regEventDate').value.trim();saveSettingsNow();toast(S.regOpen?'Registration is open':'Registration closed')},'pri'],['Close']]);
   const q=qrCanvas(url,440);q.style.width='180px';$('#regQr').appendChild(q);
+  $('#regShowEvent').onchange=e=>{$('#regEvBox').hidden=!e.target.checked};
   $('#copyUrl').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){$('#regUrl').select();toast('Press Ctrl+C to copy')}};
 };
 function seed(){
@@ -558,6 +613,7 @@ function seed(){
 const saveRec=r=>store&&enqueue(()=>store.saveRec(r));
 const delRec=rid=>store&&enqueue(()=>store.delRec(rid));
 const saveCentres=()=>store&&enqueue(()=>store.saveCentres(centres));
+const saveSessions=()=>store&&store.saveSessions&&enqueue(()=>store.saveSessions(sessions));
 let setT=null;
 const saveSettingsNow=()=>{clearTimeout(setT);setT=null;mirrorSettings();if(!store)return;return enqueue(async()=>{await store.saveSettings(S);const n=$('#saveNote');if(n){n.textContent='✓ Design saved';n.style.opacity=1;clearTimeout(n._t);n._t=setTimeout(()=>n.style.opacity=0,1800)}})};
 const LS_KEY='vg-idcard-settings';
@@ -603,9 +659,11 @@ function centreOptions(sel,blank='— No centre —'){return `<option value="">$
 
 /* ================= render: records ================= */
 function renderFilter(){const f=$('#filter'),cur=f.value||'all';
-  f.innerHTML=`<option value="all">All videographers</option>${records.some(isNew)?`<option value="new">🆕 New registrations (${records.filter(isNew).length})</option>`:''}<option value="sel">Selected only</option><option value="assigned">With a centre</option><option value="unassigned">No centre</option><option value="pending">Card not issued</option><option value="issued">Card issued</option><option value="check">Needs checking</option>`+
+  f.innerHTML=`<option value="all">All videographers</option>${records.some(isNew)?`<option value="new">🆕 New registrations (${records.filter(isNew).length})</option>`:''}<option value="sel">Selected only</option><option value="assigned">${sessions.length?'With a duty':'With a centre'}</option><option value="unassigned">${sessions.length?'No duty':'No centre'}</option><option value="pending">Card not issued</option><option value="issued">Card issued</option><option value="check">Needs checking</option>`+
    centres.map(c=>`<option value="c:${esc(c.code)}">Centre ${esc(c.code)}</option>`).join('');f.value=cur;if(!f.value)f.value='all';
-  $('#bulkCentre').innerHTML='<option value="__">Choose centre…</option>'+centreOptions('','— Remove centre —');}
+  $('#bulkCentre').innerHTML='<option value="__">Choose centre…</option>'+centreOptions('','— Remove centre —');
+  const ap=$('.sesPick');ap.hidden=!sessions.length;if(sessions.length){if(activeSid&&!sessionOf(activeSid))activeSid=sessions[0].sid;
+    $('#activeSes').innerHTML='<option value="">All dates & shifts (view only)</option>'+sessions.map(se=>`<option value="${se.sid}">${esc(sesLabel(se,{time:true}))}</option>`).join('');$('#activeSes').value=activeSid}}
 let issuesCache=new Map();
 const isNew=r=>r.status==='new';
 function markReviewed(r){if(r.status==='new'){r.status='reviewed';return true}return false}
@@ -614,35 +672,37 @@ function visible(){
   return records.filter(r=>{
     if(f==='sel'&&!selected.has(r.rid))return false;
     if(f==='new'&&!isNew(r))return false;
-    if(f==='assigned'&&!r.centre)return false;
-    if(f==='unassigned'&&r.centre)return false;
+    if(f==='assigned'&&!hasDuty(r))return false;
+    if(f==='unassigned'&&hasDuty(r))return false;
     if(f==='pending'&&r.issuedAt)return false;
     if(f==='issued'&&!r.issuedAt)return false;
     if(f==='check'&&!issuesCache.has(r.rid))return false;
-    if(f.startsWith('c:')&&r.centre!==f.slice(2))return false;
-    if(qq){const hay=norm([r.id,r.name,r.father,r.mobile,r.policeStation,r.address,r.centre].join(' '));if(!hay.includes(qq))return false}
+    if(f.startsWith('c:')&&!atCentre(r,f.slice(2),activeSid))return false;
+    if(qq){const hay=norm([r.id,r.name,r.father,r.mobile,r.policeStation,r.address,...dutiesOf(r).map(d=>d.centre)].join(' '));if(!hay.includes(qq))return false}
     return true;
   });
 }
 function renderStats(){
-  const tot=records.length, iss=records.filter(r=>r.issuedAt).length, asg=records.filter(r=>r.centre).length;
+  const tot=records.length, iss=records.filter(r=>r.issuedAt).length, asg=records.filter(hasDuty).length;
   const nw=records.filter(isNew).length;$('#navNew').hidden=!nw;$('#navNew').textContent=nw;$('#markReviewed').hidden=!records.some(r=>isNew(r)&&selected.has(r.rid));
-  $('#stats').innerHTML=(nw?`<div style="border-color:#2563eb;cursor:pointer" onclick="$('#filter').value='new';renderTable()"><b style="color:#2563eb">${nw}</b><span>New registrations – review</span></div>`:'')+`<div><b>${tot}</b><span>Videographers</span></div><div><b>${asg}</b><span>Assigned to a centre</span></div><div><b>${selected.size}</b><span>Selected for cards</span></div><div><b>${iss}</b><span>Cards issued</span></div><div><b>${issuesCache.size}</b><span>Need checking</span></div>`;
+  $('#stats').innerHTML=(nw?`<div style="border-color:#2563eb;cursor:pointer" onclick="$('#filter').value='new';renderTable()"><b style="color:#2563eb">${nw}</b><span>New registrations – review</span></div>`:'')+`<div><b>${tot}</b><span>Videographers</span></div><div><b>${asg}</b><span>${sessions.length?'With a duty':'Assigned to a centre'}</span></div><div><b>${selected.size}</b><span>Selected for cards</span></div><div><b>${iss}</b><span>Cards issued</span></div><div><b>${issuesCache.size}</b><span>Need checking</span></div>`;
   $('#selInfo').innerHTML=selected.size?`<b>${selected.size}</b> selected → Print cards tab`:'';
 }
+function dutyChips(r){const ds=dutiesOf(r);if(!ds.length)return '<span class="small muted">No duty</span>';
+  return ds.map(d=>`<div class="small" style="white-space:nowrap"><b>${esc(sesShort(sessionOf(d.sid)))}</b> → ${esc(d.centre)}</div>`).join('')}
 function renderTable(){
   issuesCache=mobileIssues();
   const t=$('#tbl');
   if(!records.length){t.innerHTML=`<tr><td><div class="empty"><h3>No videographers yet</h3><p>Share the registration link, import an Excel/CSV list, or add people one by one.</p>
     <div class="row" style="justify-content:center;margin-top:12px"><button class="btn pri" onclick="$('#fileSheet').click()">⬆ Import Excel / CSV</button><button class="btn local-only" onclick="reloadSeed()">Reload J.V. Enterprises list (41)</button><button class="btn pri api-only" onclick="$('#btnShare').click()">🔗 Share registration link</button></div></div></td></tr>`;renderStats();return}
   const v=visible(); const allSel=v.length&&v.every(r=>selected.has(r.rid));
-  let h=`<thead><tr><th><input type="checkbox" id="chkAll" ${allSel?'checked':''}></th><th>Photo</th><th>ID</th><th>Name</th><th>Father's name</th><th>Mobile</th><th>Police stn.</th><th>Exam centre</th><th>Card</th><th></th></tr></thead><tbody>`;
+  let h=`<thead><tr><th><input type="checkbox" id="chkAll" ${allSel?'checked':''}></th><th>Photo</th><th>ID</th><th>Name</th><th>Father's name</th><th>Mobile</th><th>Police stn.</th><th>${sessions.length?(activeSid?'Centre for '+esc(sesShort(sessionOf(activeSid))):'Duties'):'Exam centre'}</th><th>Card</th><th></th></tr></thead><tbody>`;
   for(const r of v){const s=selected.has(r.rid);const iss=issuesCache.get(r.rid);
     h+=`<tr class="${s?'sel':''} ${isNew(r)?'newrow':''}" data-rid="${r.rid}"><td><input type="checkbox" class="rchk" ${s?'checked':''}></td>
     <td class="ph">${r.photo?`<img src="${esc(thumb(r.photo))}" data-ph title="Change photo" loading="lazy">`:`<div class="noph" data-ph title="Add photo (optional)">+</div>`}</td>
     <td class="small">${esc(r.id)}</td><td><b>${esc(r.name)}</b>${isNew(r)?' <span class="pill new">NEW</span>':''}</td><td>${esc(r.father)}</td>
     <td>${esc(r.mobile)}${iss?` <span class="pill warn" title="${esc(iss)}">check</span>`:''}</td><td class="small">${esc(r.policeStation)}</td>
-    <td><select class="rcen">${centreOptions(r.centre)}</select></td>
+    <td>${sessions.length&&!activeSid?dutyChips(r):`<select class="rcen">${centreOptions(dutyAt(r,activeSid))}</select>`}${sessions.length&&activeSid&&dutiesOf(r).length?`<div class="small muted" style="margin-top:3px">${dutiesOf(r).length} dut${dutiesOf(r).length>1?'ies':'y'} total</div>`:''}</td>
     <td>${r.issuedAt?`<span class="pill ok">Issued ${esc(fmtDate(r.issuedAt))}</span>`:'<span class="pill no">Pending</span>'}</td>
     <td><button class="btn sm" data-edit>Edit</button></td></tr>`}
   if(!v.length)h+=`<tr><td colspan="10" class="empty">No matches.</td></tr>`;
@@ -657,14 +717,16 @@ $('#tbl').addEventListener('click',e=>{
   if(e.target.closest('[data-edit]')){openEdit(r);return}
 });
 $('#tbl').addEventListener('change',e=>{if(!e.target.classList.contains('rcen'))return;const r=records.find(x=>x.rid===e.target.closest('tr').dataset.rid);
-  r.centre=e.target.value;if(r.centre)selected.add(r.rid);const wasNew=markReviewed(r);saveRec(r);if(wasNew)renderAll();else{renderStats();renderGenerate();renderCentres()}});
+  setDuty(r,activeSid,e.target.value);if(e.target.value)selected.add(r.rid);const wasNew=markReviewed(r);saveRec(r);if(wasNew)renderAll();else{renderStats();renderGenerate();renderCentres()}});
 $('#q').oninput=renderTable;$('#filter').onchange=renderTable;
 $('#selVisible').onclick=()=>{visible().forEach(r=>selected.add(r.rid));renderAll()};
-$('#selAssigned').onclick=()=>{records.filter(r=>r.centre).forEach(r=>selected.add(r.rid));renderAll()};
+$('#selAssigned').onclick=()=>{records.filter(hasDuty).forEach(r=>selected.add(r.rid));renderAll()};
+$('#activeSes').onchange=e=>{activeSid=e.target.value;renderTable()};
 $('#selNone').onclick=()=>{selected.clear();renderAll()};
 $('#markReviewed').onclick=()=>{let n=0;records.filter(r=>selected.has(r.rid)).forEach(r=>{if(markReviewed(r)){saveRec(r);n++}});toast(n+' marked as reviewed');renderAll()};
 $('#bulkCentre').onchange=e=>{const v=e.target.value;if(v==='__')return;if(!selected.size){toast('Select people first');e.target.value='__';return}
-  records.filter(r=>selected.has(r.rid)).forEach(r=>{r.centre=v;markReviewed(r);saveRec(r)});toast(`${selected.size} people ${v?'assigned to '+v:'removed from centre'}`);e.target.value='__';renderAll()};
+  if(sessions.length&&!activeSid){toast('Choose a date & shift first (next to “Assign selected to”)');e.target.value='__';return}
+  records.filter(r=>selected.has(r.rid)).forEach(r=>{setDuty(r,activeSid,v);markReviewed(r);saveRec(r)});toast(`${selected.size} people ${v?'assigned to '+v:'removed from centre'}${activeSid?' for '+sesShort(sessionOf(activeSid)):''}`);e.target.value='__';renderAll()};
 
 let pickPhotoFor=null;
 $('#fileOnePhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!pickPhotoFor)return;
@@ -682,9 +744,16 @@ function mapHeader(h){const n=norm(h);
   if(['sno','srno','serialno','sl','slno','sn'].includes(n))return '_skip';
   for(const f of FIELDS)if(f.a.includes(n))return f.k;
   if(PHOTO_ALIASES.includes(n))return '_photo';if(SELECT_ALIASES.includes(n))return '_select';
+  if(['date','examdate','dutydate','day'].includes(n))return '_date';if(['shift','session','shiftno','paper'].includes(n))return '_shift';
   for(const f of FIELDS)if(f.a.some(a=>a.length>3&&n.includes(a)))return f.k;
   return 'x:'+String(h).trim();
 }
+function toIsoDate(v){if(typeof v==='number'&&window.XLSX){const d=XLSX.SSF.parse_date_code(v);if(d)return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`}
+  const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}return s}
+function normShift(v){const s=String(v).trim();const m=s.match(/^(?:shift|s|paper|session)?\s*-?\s*(\d+)$/i);return m?'Shift '+m[1]:s}
+function findOrMakeSession(date,name){date=date||'';name=name||'Shift 1';let se=sessions.find(x=>x.date===date&&norm(x.name)===norm(name));
+  if(!se){se={sid:'s'+uid(),date,name,start:'',end:''};sessions.push(se);sortSessions();saveSessions();if(!activeSid)activeSid=se.sid}return se}
 function importRows(rows,src){
   rows=rows.filter(r=>Object.values(r).some(v=>String(v).trim()!==''));
   if(!rows.length){toast('No rows found in that file');return}
@@ -697,13 +766,16 @@ function importRows(rows,src){
       if(k==='_skip')continue;
       if(k==='_photo'){const s=String(v).trim();if(s.startsWith('data:image'))r._photoData=s;else r.photoFile=s;continue}
       if(k==='_select'){sel=/^(y|yes|true|1|✓|x)$/i.test(String(v).trim());continue}
+      if(k==='_date'){r._date=toIsoDate(v);continue}if(k==='_shift'){r._shift=normShift(v);continue}
       if(k==='dob')v=fmtDate(v);if(k==='mobile')v=cleanMobile(v);if(k==='centre')v=matchCentre(v);
       if(k.startsWith('x:'))r.extra[k.slice(2)]=String(v).trim();else r[k]=String(v).trim();
     }
     if(!r.name)continue;
+    let duty=null;if(r._date||r._shift){const se=findOrMakeSession(r._date,r._shift);if(se&&r.centre)duty={sid:se.sid,centre:r.centre}}delete r._date;delete r._shift;
+    if(duty){r.duties=[duty]}
     const ex=findExisting(r);
     if(ex){for(const f of FIELDS)if(r[f.k]&&f.k!=='id')ex[f.k]=r[f.k];Object.assign(ex.extra||(ex.extra={}),r.extra);if(r.photoFile)ex.photoFile=r.photoFile;
-      saveRec(ex);updated++;if(sel||r.centre)selected.add(ex.rid);continue}
+      if(duty)setDuty(ex,duty.sid,duty.centre);saveRec(ex);updated++;if(sel||r.centre)selected.add(ex.rid);continue}
     if(!r.designation)r.designation='Videographer';
     order++;records.push(r);if(sel||r.centre)selected.add(r.rid);added++;r._new=true;
   }
@@ -744,6 +816,8 @@ function openEdit(r,isNew=false){
   $('#editTitle').innerHTML=isNew?'Add person':esc('Edit '+(r.name||'person'))+(r.source==='self'?` <span class="small muted" style="font-weight:400">· registered ${esc(fmtDate(r.createdAt||''))} via link${r.status==='new'?' · <span class="pill new">NEW</span>':''}</span>`:'');
   $('#editFields').innerHTML=FIELDS.map(f=>f.k==='centre'?`<div><label class="f">${f.l}</label><select data-ef="centre">${centreOptions(r.centre)}</select></div>`
     :`<div ${f.k==='address'?'style="grid-column:1/-1"':''}><label class="f">${f.l}</label><input type="text" data-ef="${f.k}" value="${esc(r[f.k]||'')}"></div>`).join('');
+  if(sessions.length){const box=document.createElement('div');box.style.gridColumn='1/-1';box.innerHTML=`<label class="f">Duties (date &amp; shift → centre)</label>`+sessions.map(se=>`<div class="row" style="margin:4px 0;flex-wrap:nowrap"><span class="small" style="min-width:210px">${esc(sesLabel(se,{time:true}))}</span><select data-duty="${se.sid}" style="flex:1">${centreOptions(dutyAt(r,se.sid),'— Not on duty —')}</select></div>`).join('');
+    const cf=$('#editFields [data-ef=centre]');if(cf)cf.parentElement.replaceWith(box);else $('#editFields').appendChild(box)}
   $('#editExtra').value=Object.entries(r.extra||{}).map(([k,v])=>`${k}: ${v}`).join('\n');
   $('#editPhoto').src=r.photo?thumb(r.photo).replace('w_120,h_150','w_300,h_375'):BLANK;
   $('#editDelete').style.display=isNew?'none':'';
@@ -754,6 +828,7 @@ $('#editPhotoBtn').onclick=()=>{pickPhotoFor=editing;$('#fileOnePhoto').click()}
 $('#editPhotoDel').onclick=()=>{editPhotoData=null;$('#editPhoto').src=BLANK};
 $('#editSave').onclick=()=>{
   const r=editing;$$('[data-ef]').forEach(i=>{let v=i.value.trim();if(i.dataset.ef==='mobile')v=cleanMobile(v);r[i.dataset.ef]=v});
+  if(sessions.length)$$('[data-duty]').forEach(sl=>setDuty(r,sl.dataset.duty,sl.value));
   r.extra={};$('#editExtra').value.split('\n').forEach(l=>{const i=l.indexOf(':');if(i>0){const k=l.slice(0,i).trim(),v=l.slice(i+1).trim();if(k&&v)r.extra[k]=v}});
   r.photo=editPhotoData||null;
   if(!r.name){toast('Name is required');return}
@@ -772,36 +847,75 @@ function reloadSeed(){const have=new Set(records.map(r=>r.rid));const before=rec
 
 $('#btnMore').onclick=()=>showMsg(`<h3 style="margin-top:0">More</h3><p class="small muted"><b>Blank template</b>: an Excel sheet with the right columns, for the next exam.<br><b>Reset issued</b>: marks every card as not issued.<br><b>Clear centres</b>: removes every centre assignment (for a new exam).<br><b>Delete all</b>: removes every person.</p>`,
  [['⬇ Blank template',downloadTemplate],['Reset issued',()=>{records.forEach(r=>{if(r.issuedAt){r.issuedAt=null;saveRec(r)}});renderAll()}],
-  ['Clear centres',()=>showMsg('<h3 style="margin-top:0">Remove all centre assignments?</h3>',[['Clear',()=>{records.forEach(r=>{if(r.centre){r.centre='';saveRec(r)}});renderAll()},'danger'],['Cancel']])],
+  ['Clear centres',()=>showMsg('<h3 style="margin-top:0">Remove all centre assignments?</h3>',[['Clear',()=>{records.forEach(r=>{if(clearAllDuties(r))saveRec(r)});renderAll()},'danger'],['Cancel']])],
   ['Delete all',()=>showMsg('<h3 style="margin-top:0">Delete all people?</h3><p>This cannot be undone. Export the sheet first if you want a backup.</p>',[['Delete all',()=>{records.forEach(r=>delRec(r.rid));records=[];selected.clear();renderAll()},'danger'],['Cancel']]),'danger'],['Close']]);
 
 /* ================= centres view ================= */
+function renderSessions(){
+  const box=$('#sesList');if(!box)return;
+  if(!sessions.length){box.innerHTML='<div class="small muted">No dates added – everyone has a single centre (one session).</div>';return}
+  box.innerHTML=`<table class="sestbl"><thead><tr><th>Date</th><th>Shift</th><th>Start</th><th>End</th><th>People on duty</th><th></th></tr></thead><tbody>`+
+   sessions.map(se=>{const n=records.filter(r=>dutiesOf(r).some(d=>d.sid===se.sid)).length;
+    return `<tr data-sid="${se.sid}"><td><input type="date" data-sf="date" value="${esc(se.date)}"></td><td><input type="text" data-sf="name" value="${esc(se.name)}" list="shiftNames" style="max-width:130px"></td>
+      <td><input type="time" data-sf="start" value="${esc(se.start||'')}"></td><td><input type="time" data-sf="end" value="${esc(se.end||'')}"></td>
+      <td>${n} <button class="btn sm" data-sassign>Assign →</button></td><td><button class="btn sm danger" data-sdel>Delete</button></td></tr>`}).join('')+
+   `</tbody></table><datalist id="shiftNames"><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option><option>Morning</option><option>Evening</option></datalist>`;
+}
+function addSession(date,name,start,end){
+  const first=!sessions.length;const se={sid:'s'+uid(),date,name,start,end};sessions.push(se);sortSessions();
+  if(first){let n=0;records.forEach(r=>{if(r.centre){r.duties=[{sid:se.sid,centre:r.centre}];saveRec(r);n++}});if(n)toast(`Existing ${n} centre assignments copied to ${sesShort(se)}`)}
+  activeSid=activeSid||se.sid;return se}
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function nextDate(){const last=sessions.length?sessions[sessions.length-1].date:'';if(/^\d{4}-\d{2}-\d{2}$/.test(last)){const [y,m,dd]=last.split('-').map(Number);return ymd(new Date(y,m-1,dd+1))}return ymd(new Date())}
+$('#sesAddDay').onclick=()=>{const d=nextDate();
+  showMsg(`<h3 style="margin-top:0">Add an exam day</h3><label class="f">Date</label><input type="date" id="ndDate" value="${d}">
+    <div class="fgrid"><div><label class="f">Shift 1 start</label><input type="time" id="nd1s" value="${S.lastS1s||'09:00'}"></div><div><label class="f">Shift 1 end</label><input type="time" id="nd1e" value="${S.lastS1e||'12:00'}"></div>
+    <div><label class="f">Shift 2 start</label><input type="time" id="nd2s" value="${S.lastS2s||'15:00'}"></div><div><label class="f">Shift 2 end</label><input type="time" id="nd2e" value="${S.lastS2e||'18:00'}"></div></div>`,
+   [['Add day',()=>{const dt=$('#ndDate').value;if(!dt){toast('Choose a date');return}
+     S.lastS1s=$('#nd1s').value;S.lastS1e=$('#nd1e').value;S.lastS2s=$('#nd2s').value;S.lastS2e=$('#nd2e').value;saveSettings();
+     const a=addSession(dt,'Shift 1',S.lastS1s,S.lastS1e);addSession(dt,'Shift 2',S.lastS2s,S.lastS2e);activeSid=a.sid;saveSessions();renderAll();toast('Added '+fmtSesDate(dt)+' – 2 shifts')},'pri'],['Cancel']])};
+$('#sesAdd').onclick=()=>{const d=sessions.length?sessions[sessions.length-1].date:nextDate();
+  showMsg(`<h3 style="margin-top:0">Add a shift</h3><div class="fgrid"><div><label class="f">Date</label><input type="date" id="nsDate" value="${d}"></div><div><label class="f">Shift name</label><input type="text" id="nsName" value="Shift ${sessions.filter(x=>x.date===d).length+1}" list="shiftNames"></div>
+    <div><label class="f">Start</label><input type="time" id="nsS"></div><div><label class="f">End</label><input type="time" id="nsE"></div></div>`,
+   [['Add',()=>{const dt=$('#nsDate').value;if(!dt){toast('Choose a date');return}const se=addSession(dt,$('#nsName').value.trim()||'Shift',$('#nsS').value,$('#nsE').value);activeSid=se.sid;saveSessions();renderAll()},'pri'],['Cancel']])};
+$('#sesClear').onclick=()=>{if(!sessions.length)return;showMsg(`<h3 style="margin-top:0">Remove all ${sessions.length} dates &amp; shifts?</h3><p class="small muted">All shift-wise duties are removed too. People and centres stay.</p>`,
+  [['Remove all',()=>{sessions=[];activeSid='';qSid='';records.forEach(r=>{if(r.duties&&r.duties.length||r.centre){r.duties=[];r.centre='';saveRec(r)}});saveSessions();renderAll()},'danger'],['Cancel']])};
+$('#sesList').addEventListener('change',e=>{const k=e.target.dataset.sf;if(!k)return;const se=sessionOf(e.target.closest('tr').dataset.sid);se[k]=e.target.value;sortSessions();saveSessions();renderAll()});
+$('#sesList').addEventListener('click',e=>{const tr=e.target.closest('tr[data-sid]');if(!tr)return;const se=sessionOf(tr.dataset.sid);
+  if(e.target.closest('[data-sassign]')){activeSid=se.sid;$('nav button[data-v=records]').click();return}
+  if(e.target.closest('[data-sdel]')){const n=records.filter(r=>(r.duties||[]).some(d=>d.sid===se.sid)).length;
+    showMsg(`<h3 style="margin-top:0">Delete ${esc(sesLabel(se,{time:true}))}?</h3><p class="small muted">${n} duties in this shift are removed.</p>`,[['Delete',()=>{sessions=sessions.filter(x=>x!==se);
+      records.forEach(r=>{if((r.duties||[]).some(d=>d.sid===se.sid)){r.duties=r.duties.filter(d=>d.sid!==se.sid);const ds=dutiesOf(r);r.centre=ds[0]?ds[0].centre:'';saveRec(r)}});
+      if(activeSid===se.sid)activeSid=sessions[0]?sessions[0].sid:'';if(qSid===se.sid)qSid='';saveSessions();renderAll()},'danger'],['Cancel']])}});
 function renderCentres(){
+  renderSessions();
   const g=$('#centreGrid');
-  g.innerHTML=centres.map((c,i)=>{const ppl=records.filter(r=>r.centre===c.code);
-    return `<div class="cbox"><div class="row" style="justify-content:space-between"><span class="code">${esc(c.code)}</span><span class="pill ${ppl.length?'ok':'no'}">${ppl.length} assigned</span></div>
+  g.innerHTML=centres.map((c,i)=>{const ppl=records.filter(r=>atCentre(r,c.code));
+    const list=sessions.length?sessions.map(se=>{const p=records.filter(r=>atCentre(r,c.code,se.sid));return p.length?`<div class="small" style="margin-top:6px"><span class="shiftpill">${esc(sesShort(se))}</span>${p.map(x=>esc(x.name)).join(', ')}</div>`:''}).join('')
+      :(ppl.length?`<ul class="small">${ppl.map(p=>`<li>${esc(p.name)} <span class="muted">${esc(p.mobile||'')}</span></li>`).join('')}</ul>`:'');
+    return `<div class="cbox"><div class="row" style="justify-content:space-between"><span class="code">${esc(c.code)}</span><span class="pill ${ppl.length?'ok':'no'}">${ppl.length} ${sessions.length?'people':'assigned'}</span></div>
     <div style="font-weight:700;margin-top:4px">${esc(c.name)}</div><div class="small muted">${esc(c.address||'')}</div>
     <div class="small" style="margin-top:6px">In-charge: ${esc(c.incharge||'—')} ${c.mobile?'· '+esc(c.mobile):''}${c.rooms?` · ${c.rooms} rooms`:''}</div>
-    ${ppl.length?`<ul class="small">${ppl.map(p=>`<li>${esc(p.name)} <span class="muted">${esc(p.mobile||'')}</span></li>`).join('')}</ul>`:''}
+    ${list}
     <div class="row" style="margin-top:8px"><button class="btn sm" data-cedit="${i}">Edit</button><button class="btn sm" data-csel="${esc(c.code)}">Select these</button><button class="btn sm danger" data-cdel="${i}">Delete</button></div></div>`}).join('')||'<div class="empty">No centres yet.</div>';
-  const un=records.filter(r=>!r.centre);
-  if(un.length)g.insertAdjacentHTML('beforeend',`<div class="cbox"><div class="code" style="color:var(--mute)">Not assigned</div><div class="small muted">${un.length} people without a centre</div><ul class="small">${un.slice(0,20).map(p=>`<li>${esc(p.name)}</li>`).join('')}${un.length>20?'<li>…</li>':''}</ul></div>`);
+  const un=records.filter(r=>!hasDuty(r));
+  if(un.length)g.insertAdjacentHTML('beforeend',`<div class="cbox"><div class="code" style="color:var(--mute)">Not assigned</div><div class="small muted">${un.length} people without ${sessions.length?'any duty':'a centre'}</div><ul class="small">${un.slice(0,20).map(p=>`<li>${esc(p.name)}</li>`).join('')}${un.length>20?'<li>…</li>':''}</ul></div>`);
 }
 $('#centreGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.csel){selected.clear();records.filter(r=>r.centre===b.dataset.csel).forEach(r=>selected.add(r.rid));renderAll();toast('Selected centre '+b.dataset.csel)}
-  if(b.dataset.cdel){const c=centres[+b.dataset.cdel];showMsg(`<h3 style="margin-top:0">Delete centre ${esc(c.code)}?</h3><p class="small muted">People assigned here will have no centre.</p>`,[['Delete',()=>{centres.splice(+b.dataset.cdel,1);records.forEach(r=>{if(r.centre===c.code){r.centre='';saveRec(r)}});saveCentres();renderAll()},'danger'],['Cancel']])}
+  if(b.dataset.csel){selected.clear();records.filter(r=>atCentre(r,b.dataset.csel)).forEach(r=>selected.add(r.rid));renderAll();toast('Selected centre '+b.dataset.csel)}
+  if(b.dataset.cdel){const c=centres[+b.dataset.cdel];showMsg(`<h3 style="margin-top:0">Delete centre ${esc(c.code)}?</h3><p class="small muted">People assigned here will have no centre.</p>`,[['Delete',()=>{centres.splice(+b.dataset.cdel,1);records.forEach(r=>{let ch=false;if(r.duties&&r.duties.some(d=>d.centre===c.code)){r.duties=r.duties.filter(d=>d.centre!==c.code);ch=true}if(r.centre===c.code){r.centre='';ch=true}if(ch){const ds=dutiesOf(r);r.centre=ds[0]?ds[0].centre:'';saveRec(r)}});saveCentres();renderAll()},'danger'],['Cancel']])}
   if(b.dataset.cedit)editCentre(+b.dataset.cedit);
 });
 function editCentre(i){const c=i>=0?centres[i]:{code:'',name:'',address:'',incharge:'',mobile:'',rooms:''};
   const F=[['code','Centre code'],['name','Institution name'],['address','Address'],['incharge','In-charge'],['mobile','In-charge mobile'],['rooms','Rooms']];
   showMsg(`<h3 style="margin-top:0">${i>=0?'Edit':'Add'} centre</h3>${F.map(([k,l])=>`<label class="f">${l}</label><input type="text" data-cf="${k}" value="${esc(c[k]??'')}">`).join('')}`,
    [['Save',()=>{const n={};$$('[data-cf]').forEach(x=>n[x.dataset.cf]=x.value.trim());if(!n.code||!n.name){toast('Code and name are required');return}
-     if(i>=0){const old=centres[i].code;centres[i]=n;if(old!==n.code)records.forEach(r=>{if(r.centre===old){r.centre=n.code;saveRec(r)}})}else centres.push(n);
+     if(i>=0){const old=centres[i].code;centres[i]=n;if(old!==n.code)records.forEach(r=>{let ch=false;(r.duties||[]).forEach(d=>{if(d.centre===old){d.centre=n.code;ch=true}});if(r.centre===old){r.centre=n.code;ch=true}if(ch)saveRec(r)})}else centres.push(n);
      centres.sort((a,b)=>a.code.localeCompare(b.code));saveCentres();renderAll()},'pri'],['Cancel']]);}
 $('#btnCentreAdd').onclick=()=>editCentre(-1);
 $('#btnCentreClear').onclick=()=>{if(!centres.length){toast('No centres to remove');return}
   showMsg(`<h3 style="margin-top:0">Remove all ${centres.length} centres?</h3><p class="small muted">Use this before a new exam. Everyone's centre assignment is cleared too. People are not deleted.</p>`,
-   [['Remove all',()=>{centres=[];records.forEach(r=>{if(r.centre){r.centre='';saveRec(r)}});saveCentres();renderAll();toast('All centres removed')},'danger'],['Cancel']])};
+   [['Remove all',()=>{centres=[];records.forEach(r=>{if(clearAllDuties(r))saveRec(r)});saveCentres();renderAll();toast('All centres removed')},'danger'],['Cancel']])};
 $('#btnCentreImport').onclick=()=>$('#fileCentres').click();
 $('#fileCentres').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
@@ -821,23 +935,29 @@ async function saveFile(filename,data){
 }
 function sheetRows(list){return list.map((r,i)=>{const c=centreOf(r.centre);const o={'S.No.':i+1,'ID No.':r.id,'Name':r.name,"Father's Name":r.father||'','Mobile':r.mobile||'','Address':r.address||'','Police Station':r.policeStation||'','Aadhaar No.':r.aadhaar||'','PAN No.':r.pan||'','Voter ID':r.voterId||'','Driving Licence':r.dl||'','Gender':r.gender||'','Age':r.age||'',
   'Centre Code':r.centre||'','Exam Centre':c?c.name:'','Centre In-charge':c?c.incharge:'','In-charge Mobile':c?c.mobile:''};Object.entries(r.extra||{}).forEach(([k,v])=>o[k]=v);
+  if(sessions.length)o['Duties']=dutiesOf(r).map(d=>`${sesShort(sessionOf(d.sid))} → ${d.centre}`).join('; ');
   o['Card Issued On']=r.issuedAt?fmtDate(r.issuedAt):'';return o})}
+function dutyRows(list){const out=[];list.forEach(r=>dutiesOf(r).forEach(d=>{const se=sessionOf(d.sid),c=centreOf(d.centre);
+  out.push({_k:(se?String(sesIdx(se.sid)).padStart(4,'0'):'')+d.centre+r.name,...(se?{'Date':fmtSesDate(se.date,'dmy'),'Shift':se.name,'Time':se.start?fmtTime(se.start)+(se.end?' – '+fmtTime(se.end):''):''}:{}),
+    'Centre Code':d.centre,'Exam Centre':c?c.name:'','Centre Address':c?c.address:'','In-charge':c?c.incharge:'','In-charge Mobile':c?c.mobile:'','ID No.':r.id,'Name':r.name,"Father's Name":r.father||'','Mobile':r.mobile||'','Police Station':r.policeStation||''})}));
+  out.sort((a,b)=>a._k.localeCompare(b._k));return out.map((o,i)=>{delete o._k;return {'S.No.':i+1,...o}})}
 function autoCols(ws,rows){ws['!cols']=Object.keys(rows[0]||{}).map(k=>({wch:Math.min(48,Math.max(k.length+2,...rows.map(r=>String(r[k]??'').length+1)))}))}
 $('#btnExport').onclick=async()=>{if(!records.length){toast('Nothing to export yet');return}
   const wb=XLSX.utils.book_new();const all=sheetRows(records);const ws=XLSX.utils.json_to_sheet(all);autoCols(ws,all);ws['!autofilter']={ref:ws['!ref']};
   XLSX.utils.book_append_sheet(wb,ws,'All Videographers');
-  const byC=sortByCentre(records.filter(r=>r.centre));if(byC.length){const rr=sheetRows(byC);const w2=XLSX.utils.json_to_sheet(rr);autoCols(w2,rr);XLSX.utils.book_append_sheet(wb,w2,'Centre-wise')}
-  const centRows=centres.map(c=>({'Code':c.code,'Institution':c.name,'Address':c.address,'In-charge':c.incharge,'Mobile':c.mobile,'Rooms':c.rooms,'Videographers':records.filter(r=>r.centre===c.code).map(r=>r.name).join(', ')}));
+  const dr=dutyRows(records);if(dr.length){const w2=XLSX.utils.json_to_sheet(dr);autoCols(w2,dr);w2['!autofilter']={ref:w2['!ref']};XLSX.utils.book_append_sheet(wb,w2,sessions.length?'Shift-wise duties':'Centre-wise')}
+  const centRows=centres.map(c=>({'Code':c.code,'Institution':c.name,'Address':c.address,'In-charge':c.incharge,'Mobile':c.mobile,'Rooms':c.rooms,'Videographers':records.filter(r=>atCentre(r,c.code)).map(r=>r.name).join(', ')}));
+  if(sessions.length){const sr=sessions.map(se=>({'Date':fmtSesDate(se.date,'dmy'),'Shift':se.name,'Start':fmtTime(se.start),'End':fmtTime(se.end),'People on duty':records.filter(r=>atCentre(r,'',se.sid)||dutiesOf(r).some(d=>d.sid===se.sid)).length}));const w4=XLSX.utils.json_to_sheet(sr);autoCols(w4,sr);XLSX.utils.book_append_sheet(wb,w4,'Dates & shifts')}
   if(centRows.length){const w3=XLSX.utils.json_to_sheet(centRows);autoCols(w3,centRows);XLSX.utils.book_append_sheet(wb,w3,'Centres')}
   await saveFile('videographers.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})));};
 async function downloadTemplate(){const wb=XLSX.utils.book_new();
-  const h=['Name',"Father's Name",'Mobile','Address','Police Station','Aadhaar No.','Gender','Age','Centre Code','Photo'];const ex=['RAVI KUMAR','Mohan Lal','9876543210','Near Kote Gate, Bikaner','KOTEGATE','123412341234','Male','28','08001','9876543210.jpg'];
+  const h=['Name',"Father's Name",'Mobile','Address','Police Station','Aadhaar No.','Gender','Age','Date','Shift','Centre Code','Photo'];const ex=['RAVI KUMAR','Mohan Lal','9876543210','Near Kote Gate, Bikaner','KOTEGATE','123412341234','Male','28','17/11/2026','Shift 1','08001','9876543210.jpg'];
   const ws=XLSX.utils.aoa_to_sheet([h,ex]);ws['!cols']=h.map(x=>({wch:Math.max(14,x.length+4)}));XLSX.utils.book_append_sheet(wb,ws,'Videographers');
   await saveFile('videographer-template.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})))}
 
 /* ================= design form ================= */
-const TS_LABELS={org:'Organisation name',title:'Card title',exam:'Exam & date',name:'Person name',details:'Details',centre:'Exam centre box',footer:'Footer / ID',back:'Back side text'};
-const LB_LABELS={father:"Father's Name",mobile:'Mobile',policeStation:'Police Station',id:'ID No.',designation:'Designation',blood:'Blood Group',dob:'Date of Birth',email:'Email',aadhaar:'Aadhaar No.',pan:'PAN No.',voterId:'Voter ID',dl:'Driving Licence',gender:'Gender',age:'Age',centreTag:'Centre tag',photo:'Photo box text',idText:'ID prefix text',address:'Back: Address',incharge:'Back: In-charge',instr:'Back: Instructions'};
+const TS_LABELS={org:'Organisation name',title:'Card title',exam:'Exam & date',name:'Person name',details:'Details',centre:'Exam centre box',duties:'Dates & shifts',footer:'Footer / ID',back:'Back side text'};
+const LB_LABELS={father:"Father's Name",mobile:'Mobile',policeStation:'Police Station',id:'ID No.',designation:'Designation',blood:'Blood Group',dob:'Date of Birth',email:'Email',aadhaar:'Aadhaar No.',pan:'PAN No.',voterId:'Voter ID',dl:'Driving Licence',gender:'Gender',age:'Age',centreTag:'Centre tag',multiTag:'Duties tag (2+ centres)',photo:'Photo box text',idText:'ID prefix text',address:'Back: Address',incharge:'Back: In-charge',instr:'Back: Instructions'};
 function onDesignChange(){saveSettings();renderPreview();renderGenerate();renderLayoutInfo();syncSizeUI()}
 const STD_SIZES=[['54x85.6','Standard ID card – CR80 (54 × 85.6 mm)'],['52x84','CR79 (52 × 84 mm)'],['55x90','Visiting-card size (55 × 90 mm)'],['64x99','Large badge (64 × 99 mm)'],['70x100','Event badge (70 × 100 mm)'],['74x105','A7 (74 × 105 mm)'],['105x148','A6 (105 × 148 mm)']];
 function syncSizeUI(){
@@ -948,9 +1068,10 @@ function photoBox(x,photo,px,py,pw,ph,A){
 function fmtAadhaar(v){const d=String(v||'').replace(/\D/g,'');if(d.length!==12)return String(v||'');return S.maskAadhaar?'XXXX XXXX '+d.slice(8):d.replace(/(\d{4})(\d{4})(\d{4})/,'$1 $2 $3')}
 function cardVal(r,k){const v=getVal(r,k);if(k==='dob')return fmtDate(v);if(k==='aadhaar')return fmtAadhaar(v);if(k==='pan')return String(v).toUpperCase();return v}
 function frontFields(r){return S.front.map(k=>[lab(k),cardVal(r,k)]).filter(f=>f[1])}
-function centreBox(x,cen,bx,by,bw,P,measureOnly){
+function centreBox(x,cen,bx,by,bw,P,measureOnly,dLines=[]){
   const cs=(S.ts&&S.ts.centre)||1;const barH=(P?40:34)*cs, nameS=T('centre',P?22:20), addrS=T('centre',P?17:16), codeS=T('centre',P?34:30);
-  const w=fitWrap(x,cen.name,bw-32,2,nameS,'800',11);const nY=by+barH+w.size*0.95;const aY=nY+w.lines.length*(w.size+5)+addrS*0.2;const h=aY-by+addrS*0.6+14;
+  const w=fitWrap(x,cen.name,bw-32,2,nameS,'800',11);const nY=by+barH+w.size*0.95;const aY=nY+w.lines.length*(w.size+5)+addrS*0.2;
+  const dS=T('duties',P?18:16),dLH=dS*1.42;const dTop=aY+addrS*0.6+(dLines.length?10:0);const h=(dLines.length?dTop+dLines.length*dLH+4:aY+addrS*0.6)-by+14;
   if(measureOnly)return h;
   const C=S.color;x.fillStyle=tint(C,.08);rr(x,bx,by,bw,h,14);x.fill();x.strokeStyle=C;x.lineWidth=3;rr(x,bx,by,bw,h,14);x.stroke();
   setF(x,T('centre',17),'800');const tag=lab('centreTag');const tw=x.measureText(tag).width+28;
@@ -959,6 +1080,27 @@ function centreBox(x,cen,bx,by,bw,P,measureOnly){
   x.textAlign='right';x.fillStyle=C;fitText(x,cen.code,bw-tw-30,codeS,'800',12);x.fillText(cen.code,bx+bw-14,by+barH/2+3);
   x.textAlign='left';x.fillStyle='#111827';setF(x,w.size,'800');w.lines.forEach((l,i)=>x.fillText(l,bx+16,nY+i*(w.size+5)));
   setF(x,addrS,'500');x.fillStyle='#4b5563';x.fillText(ellipsize(x,cen.address||'',bw-32),bx+16,aY);
+  if(dLines.length){x.strokeStyle=tint(C,.35);x.lineWidth=1.5;x.beginPath();x.moveTo(bx+14,dTop-6);x.lineTo(bx+bw-14,dTop-6);x.stroke();
+    dLines.forEach((l,i)=>{const y=dTop+i*dLH+dLH/2-2;x.fillStyle=C;x.beginPath();x.arc(bx+20,y,dS*0.2,0,7);x.fill();x.fillStyle='#111827';fitText(x,l,bw-48,dS,'700',9);x.fillText(ellipsize(x,l,bw-48),bx+32,y)})}
+  return h;
+}
+function dutyLines(duties){return S.showDuties!==false?duties.filter(d=>d.sid&&sessionOf(d.sid)).map(d=>sesLabel(sessionOf(d.sid))):[]}
+function dutyBox(x,duties,bx,by,bw,P,measureOnly){
+  const codes=[...new Set(duties.map(d=>d.centre))];
+  if(codes.length<=1){const cen=centreOf(codes[0])||{code:codes[0]||'',name:'',address:''};return centreBox(x,cen,bx,by,bw,P,measureOnly,dutyLines(duties))}
+  // several centres: list every duty with its centre
+  const C=S.color;const cs=(S.ts&&S.ts.centre)||1;const barH=(P?40:34)*cs;const dS=T('duties',P?18:16),cS=T('centre',P?17:15);const rowH=dS*1.25+cS*1.3+8;
+  const showSes=S.showDuties!==false;const h=barH+10+duties.length*(showSes?rowH:cS*1.5)+8;
+  if(measureOnly)return h;
+  x.fillStyle=tint(C,.08);rr(x,bx,by,bw,h,14);x.fill();x.strokeStyle=C;x.lineWidth=3;rr(x,bx,by,bw,h,14);x.stroke();
+  setF(x,T('centre',17),'800');const tag=lab('multiTag');const tw=x.measureText(tag).width+28;
+  x.save();rr(x,bx,by,bw,h,14);x.clip();x.fillStyle=C;x.fillRect(bx,by,tw,barH);x.restore();x.fillStyle='#fff';x.textAlign='left';x.fillText(tag,bx+14,by+barH/2+1);
+  let y=by+barH+10;
+  duties.forEach((d,i)=>{const se=sessionOf(d.sid),cen=centreOf(d.centre)||{code:d.centre,name:''};
+    if(i)x.strokeStyle=tint(C,.25),x.lineWidth=1,x.beginPath(),x.moveTo(bx+14,y-4),x.lineTo(bx+bw-14,y-4),x.stroke();
+    if(showSes){x.fillStyle='#111827';const l=sesLabel(se);fitText(x,l,bw-32,dS,'800',9);x.fillText(ellipsize(x,l,bw-32),bx+16,y+dS*0.6);y+=dS*1.25}
+    x.fillStyle=C;setF(x,cS,'800');const code=cen.code+'  ';x.fillText(code,bx+16,y+cS*0.65);const cw=x.measureText(code).width;
+    x.fillStyle='#374151';setF(x,cS,'600');x.fillText(ellipsize(x,cen.name||'',bw-32-cw),bx+16+cw,y+cS*0.65);y+=(showSes?cS*1.3+8:cS*1.5)});
   return h;
 }
 function drawFields(x,fields,fx,fTop,fw,lh,P){
@@ -967,10 +1109,10 @@ function drawFields(x,fields,fx,fTop,fw,lh,P){
   fields.forEach(([l,v],i)=>{const yy=fTop+i*lh+lh/2;x.textAlign='left';setF(x,lS,'600');x.fillStyle='#6b7280';x.fillText(ellipsize(x,l,lw-6),fx,yy);x.fillText(':',fx+lw,yy);
     fitText(x,v,fw-lw-18,vS,'700',Math.min(13,vS));x.fillStyle='#111827';x.fillText(ellipsize(x,v,fw-lw-18),fx+lw+16,yy)});
 }
-async function drawFront(r){
+async function drawFront(r,duties){duties=duties||dutiesOf(r);
   const o=mkCanvas();const {x,W,H,P}=o;const C=S.color,A=S.accent;
   const [logo,photo]=await Promise.all([cachedImg(S.logo),cachedImg(r.photo)]);
-  const cen=centreOf(r.centre);const fields=frontFields(r);const showC=S.showCentre&&cen;
+  const fields=frontFields(r);const showC=S.showCentre&&duties.length>0;
   if(P){
     const orgS=T('org',46),subS=T('org',21);const hh=Math.round(36+orgS*1.35+subS*1.6);
     const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,C);g.addColorStop(1,shade(C,-30));x.fillStyle=g;x.fillRect(0,0,W,hh);
@@ -985,7 +1127,7 @@ async function drawFront(r){
     y+=ev.lines.length*(ev.size+4)+2;setF(x,dS,'600');x.fillStyle='#374151';x.fillText(ellipsize(x,S.eventDate||'',W-40),W/2,y);y+=dS*1.3;
     const top=y;
     const fS=T('footer',22),footerH=Math.round(fS*2.9);
-    const bx=22,bw=W-44;const cenH=showC?centreBox(x,cen,bx,0,bw,P,true):0;const cenTop=showC?H-footerH-12-cenH:H-footerH-6;
+    const bx=22,bw=W-44;const cenH=showC?dutyBox(x,duties,bx,0,bw,P,true):0;const cenTop=showC?H-footerH-12-cenH:H-footerH-6;
     const nameS=T('name',38),dLS=T('details',22);const lhMin=dLS*1.55,lhMax=dLS*1.75,n=fields.length;
     const avail=cenTop-top-10;const nameBlock=nameS*1.75;
     const ph=clamp(avail-nameBlock-n*lhMin-8,50,256*(S.photoScale||1)),pw=ph*0.8;
@@ -994,7 +1136,7 @@ async function drawFront(r){
     const nameY=py+ph+nameS*0.95;x.textAlign='center';x.fillStyle='#111827';const nm=(r.name||'').toUpperCase();fitText(x,nm,W-50,nameS,'800',14);x.fillText(nm,W/2,nameY);
     const fTop=nameY+nameS*0.7;const lh=n?clamp((cenTop-8-fTop)/n,Math.min(lhMin,(cenTop-8-fTop)/n),lhMax):0;
     drawFields(x,fields,34,fTop,W-68,lh,P);
-    if(showC)centreBox(x,cen,bx,cenTop,bw,P);
+    if(showC)dutyBox(x,duties,bx,cenTop,bw,P);
     x.fillStyle=C;x.fillRect(0,H-footerH,W,footerH);x.fillStyle=A;x.fillRect(0,H-footerH,W,5);
     x.fillStyle='#fff';setF(x,fS,'800');x.textAlign='left';x.fillText(ellipsize(x,lab('idText')+' '+(r.id||''),W/2),26,H-footerH/2+3);
     x.textAlign='right';setF(x,fS*0.82,'600');x.fillText(ellipsize(x,(S.eventDate||'').split('·')[0].trim(),W/2-40),W-26,H-footerH/2+3);
@@ -1013,19 +1155,19 @@ async function drawFront(r){
     x.textAlign='center';x.fillStyle='#111827';setF(x,idS,'800');x.fillText(ellipsize(x,lab('idText')+' '+(r.id||''),pw+40),px+pw/2,py+ph+idS*1.2);
     const tx=px+pw+34,twc=W-tx-26;const nameS=T('name',36);let y=bodyTop+nameS*0.6;
     x.textAlign='left';x.fillStyle='#111827';const nm=(r.name||'').toUpperCase();fitText(x,nm,twc,nameS,'800',14);x.fillText(nm,tx,y);
-    const cenH=showC?centreBox(x,cen,tx-6,0,W-tx-16,P,true):0;const cenTop=showC?H-footerH-cenH-8:H-footerH-6;
+    const cenH=showC?dutyBox(x,duties,tx-6,0,W-tx-16,P,true):0;const cenTop=showC?H-footerH-cenH-8:H-footerH-6;
     const n=fields.length,dS=T('details',21),fTop=y+nameS*0.6;const lh=n?clamp((cenTop-8-fTop)/n,Math.min(dS*1.4,(cenTop-8-fTop)/n),dS*1.65):0;
     drawFields(x,fields,tx,fTop,twc,lh,P);
-    if(showC)centreBox(x,cen,tx-6,cenTop,W-tx-16,P);
+    if(showC)dutyBox(x,duties,tx-6,cenTop,W-tx-16,P);
     x.fillStyle=C;x.fillRect(0,H-footerH,W,footerH);x.fillStyle=A;x.fillRect(0,H-footerH,W,4);x.fillStyle='#fff';setF(x,fS,'600');x.textAlign='center';x.fillText(ellipsize(x,S.contact||'',W-60),W/2,H-footerH/2+2);
   }
   return finish(o);
 }
-async function drawBack(r){
+async function drawBack(r,duties){duties=duties||dutiesOf(r);
   const o=mkCanvas();const {x,W,H,P}=o;const C=S.color,A=S.accent;
   const oS=T('org',30);const hh=Math.round(P?18+oS*2:14+oS*1.6);x.fillStyle=C;x.fillRect(0,0,W,hh);x.fillStyle=A;x.fillRect(0,hh,W,5);
   x.fillStyle='#fff';x.textAlign='center';fitText(x,S.org,W-60,oS,'800',12);x.fillText(S.org,W/2,hh/2+2);
-  const sig=await cachedImg(S.signature);const pad=P?32:40;const cen=centreOf(r.centre);
+  const sig=await cachedImg(S.signature);const pad=P?32:40;const codes=[...new Set(duties.map(d=>d.centre))];const cen=codes.length===1?centreOf(codes[0]):null;
   const hS=T('back',17),vS=T('back',20);let y=hh+hS*1.6+6;
   const fH=T('footer',17);const footH=Math.round(fH*(P?3.7:2.7));
   const qrS=S.showQR?(P?150:120):0;const sigZone=Math.max(qrS,P?120:90)+20;const bottomTop=H-footH-sigZone;
@@ -1037,7 +1179,7 @@ async function drawBack(r){
   if(y<bottomTop-hS){setF(x,hS,'700');x.fillStyle=C;x.textAlign='left';x.fillText(lab('instr').toUpperCase(),pad,y);y+=hS*0.7+T('back',18)*0.8;
     const avail=bottomTop-y;let sz=T('back',18);const min=sz*0.55;let lines;do{setF(x,sz,'500');lines=[];(S.terms||'').split('\n').filter(Boolean).forEach(t=>wrap(x,'• '+t,W-pad*2).forEach(l=>lines.push(l)));if(lines.length*(sz*1.38)<=avail)break;sz-=0.5}while(sz>min);
     x.fillStyle='#374151';lines.slice(0,Math.max(0,Math.floor(avail/(sz*1.38)))).forEach((l,i)=>x.fillText(l,pad,y+i*sz*1.38));}
-  if(qrS){const cenTxt=cen?`${cen.code} ${cen.name}`:'';const q=qrCanvas(`${r.name}\nID: ${r.id}\nFather: ${r.father||''}\nMob: ${r.mobile||''}\nCentre: ${cenTxt}\n${S.eventDate||''}\n${S.org}`,qrS*2);x.drawImage(q,pad,H-footH-qrS-14,qrS,qrS)}
+  if(qrS){const dTxt=duties.map(d=>{const se=sessionOf(d.sid);return (se?sesLabel(se,{time:true})+' @ ':'')+d.centre}).join('\n');const q=qrCanvas(`${r.name}\nID: ${r.id}\nFather: ${r.father||''}\nMob: ${r.mobile||''}\n${dTxt||'No duty'}\n${S.org}`,qrS*2);x.drawImage(q,pad,H-footH-qrS-14,qrS,qrS)}
   const sx=W-pad;const ly=H-footH-(P?56:40);
   if(sig){const sh=P?70:56,sw=Math.min(sig.width*sh/sig.height,220);x.drawImage(sig,sx-sw,ly-sh-6,sw,sh)}
   x.strokeStyle='#111827';x.lineWidth=2;x.beginPath();x.moveTo(sx-(P?250:260),ly);x.lineTo(sx,ly);x.stroke();
@@ -1094,29 +1236,41 @@ $('#prevWho').onchange=renderPreview;
 /* ================= generate ================= */
 function sortByCentre(list){return [...list].sort((a,b)=>(a.centre||'zzzzz').localeCompare(b.centre||'zzzzz')||String(a.name).localeCompare(String(b.name)))}
 const selRecs=()=>sortByCentre(records.filter(r=>selected.has(r.rid)));
+function cardItems(people){const out=[];const mode=sessions.length?(S.cardMode||'person'):'person';
+  for(const r of people){let ds=dutiesOf(r);if(qSid)ds=ds.filter(d=>d.sid===qSid);
+    if(!ds.length){if(!qSid)out.push({r,duties:[]});continue}
+    if(mode==='duty')ds.forEach(d=>out.push({r,duties:[d]}));
+    else if(mode==='centre'){const g={};ds.forEach(d=>(g[d.centre]=g[d.centre]||[]).push(d));Object.values(g).forEach(v=>out.push({r,duties:v}))}
+    else out.push({r,duties:ds})}
+  return out.sort((a,b)=>{const ka=a.duties[0],kb=b.duties[0];return (ka?sesIdx(ka.sid):9999)-(kb?sesIdx(kb.sid):9999)||(ka?ka.centre:'~').localeCompare(kb?kb.centre:'~')||String(a.r.name).localeCompare(String(b.r.name))})}
+const inQ=r=>qSid?dutiesOf(r).some(d=>d.sid===qSid):hasDuty(r);
 let thumbT;
 function renderGenerate(){
-  const list=selRecs();
-  const asg=records.filter(r=>r.centre), pend=asg.filter(r=>!r.issuedAt);
-  $('#qAllN').textContent=asg.length;$('#qPendN').textContent=pend.length;
-  $('#qTiles').innerHTML=centres.map(c=>{const ppl=records.filter(r=>r.centre===c.code);const n=ppl.filter(r=>selected.has(r.rid)).length;
+  const list=selRecs();const items=cardItems(list);
+  $('#qSesWrap').hidden=!sessions.length;if(sessions.length){if(qSid&&!sessionOf(qSid))qSid='';
+    $('#qSes').innerHTML=`<button data-qs="" class="${!qSid?'on':''}">All dates &amp; shifts</button>`+sessions.map(se=>`<button data-qs="${se.sid}" class="${qSid===se.sid?'on':''}">${esc(sesLabel(se,{time:true,fmt:'wdm'}))}</button>`).join('')}
+  const asg=records.filter(inQ), pend=asg.filter(r=>!r.issuedAt);
+  $('#qAllLbl').textContent=qSid?'Everyone on duty in this shift':(sessions.length?'Everyone with a duty':'Everyone with a centre');$('#qAllN').textContent=asg.length;$('#qPendN').textContent=pend.length;
+  $('#qTiles').innerHTML=centres.map(c=>{const ppl=records.filter(r=>atCentre(r,c.code,qSid));const n=ppl.filter(r=>selected.has(r.rid)).length;
     const cls=!ppl.length?'zero':n===ppl.length?'on':n?'part':'';
     return `<button class="qtile ${cls}" data-qc="${esc(c.code)}"><span class="tick">${cls==='on'?'✓':''}</span><div class="c">${esc(c.code)} <span class="muted small">· ${ppl.length} ${ppl.length===1?'person':'people'}</span></div><div class="n" title="${esc(c.name)}">${esc(c.name)}</div><div class="p">${ppl.map(p=>esc(p.name)).join(', ')||'Nobody assigned'}</div></button>`}).join('');
-  const noc=list.filter(r=>!r.centre).length, iss=list.filter(r=>r.issuedAt).length;
-  const L=sheetLayout();const per=L.fits?L.per:0;const sheets=per?Math.ceil(list.length/per):0;
-  $('#genTitle').textContent=list.length?`${list.length} ${list.length===1?'card':'cards'} ready`:'No cards selected yet';
-  $('#genSub').innerHTML=list.length?(per?`${S.cardW}×${S.cardH} mm cards, ${per} per ${S.paper==='custom'?'sheet':S.paper} sheet → ${sheets} sheet${sheets>1?'s':''}${S.back?' (front + back)':''}. `:`<span style="color:var(--danger)">Cards don't fit on the paper – fix it in Card design → Print sheet.</span> `)+`${noc?`<span style="color:var(--warn)">${noc} without a centre.</span> `:''}${iss?`${iss} already printed before.`:''} Hover a card and click ✕ to remove it.`:'Choose people in step 1.';
-  $('#btnPDF').disabled=$('#btnPrint').disabled=!list.length||!per;$('#btnZIP').disabled=!list.length;
+  const noc=list.filter(r=>!hasDuty(r)).length, iss=list.filter(r=>r.issuedAt).length;const skipped=list.length-new Set(items.map(i=>i.r)).size;
+  const L=sheetLayout();const per=L.fits?L.per:0;const sheets=per?Math.ceil(items.length/per):0;
+  $('#genTitle').textContent=items.length?`${items.length} ${items.length===1?'card':'cards'} ready`+(items.length!==list.length?` for ${list.length-skipped} ${list.length-skipped===1?'person':'people'}`:''):(list.length?'No duties in this shift for the selected people':'No cards selected yet');
+  $('#genSub').innerHTML=list.length?(per?`${S.cardW}×${S.cardH} mm cards, ${per} per ${S.paper==='custom'?'sheet':S.paper} sheet → ${sheets} sheet${sheets>1?'s':''}${S.back?' (front + back)':''}. `:`<span style="color:var(--danger)">Cards don't fit on the paper – fix it in Card design → Print sheet.</span> `)+`${noc?`<span style="color:var(--warn)">${noc} without a ${sessions.length?'duty':'centre'}.</span> `:''}${skipped&&qSid?`${skipped} selected people have no duty in this shift. `:''}${iss?`${iss} already printed before.`:''} Hover a card and click ✕ to remove it.`:'Choose people in step 1.';
+  $('#btnPDF').disabled=$('#btnPrint').disabled=!items.length||!per;$('#btnZIP').disabled=!items.length;
   if(!$('#v-quick').classList.contains('on'))return;
   clearTimeout(thumbT);thumbT=setTimeout(async()=>{await fontsReady;const t=$('#thumbs');const kids=[];
-    for(const r of list.slice(0,60)){const d=document.createElement('div');d.className='tcard';d.dataset.rid=r.rid;d.appendChild(await drawFront(r));
-      d.insertAdjacentHTML('beforeend',`<button class="x" title="Remove">✕</button><div class="nm">${esc(r.name)}</div>`);kids.push(d)}
-    t.replaceChildren(...kids);if(list.length>60)t.insertAdjacentHTML('beforeend',`<div class="muted small">+${list.length-60} more…</div>`)},100);
+    for(const it of items.slice(0,60)){const r=it.r;const d=document.createElement('div');d.className='tcard';d.dataset.rid=r.rid;d.appendChild(await drawFront(r,it.duties));
+      const sub=it.duties.length===1&&it.duties[0].sid?' · '+sesShort(sessionOf(it.duties[0].sid)):'';
+      d.insertAdjacentHTML('beforeend',`<button class="x" title="Remove">✕</button><div class="nm">${esc(r.name+sub)}</div>`);kids.push(d)}
+    t.replaceChildren(...kids);if(items.length>60)t.insertAdjacentHTML('beforeend',`<div class="muted small">+${items.length-60} more…</div>`)},100);
 }
-$('#qTiles').addEventListener('click',e=>{const b=e.target.closest('[data-qc]');if(!b)return;const ppl=records.filter(r=>r.centre===b.dataset.qc);if(!ppl.length)return;
+$('#qSes').addEventListener('click',e=>{const b=e.target.closest('[data-qs]');if(!b)return;qSid=b.dataset.qs;renderGenerate()});
+$('#qTiles').addEventListener('click',e=>{const b=e.target.closest('[data-qc]');if(!b)return;const ppl=records.filter(r=>atCentre(r,b.dataset.qc,qSid));if(!ppl.length)return;
   const all=ppl.every(r=>selected.has(r.rid));ppl.forEach(r=>all?selected.delete(r.rid):selected.add(r.rid));renderAll()});
-$('#qAll').onclick=()=>{selected.clear();records.filter(r=>r.centre).forEach(r=>selected.add(r.rid));renderAll()};
-$('#qPending').onclick=()=>{selected.clear();records.filter(r=>r.centre&&!r.issuedAt).forEach(r=>selected.add(r.rid));renderAll();if(!selected.size)toast('Everyone has been printed already')};
+$('#qAll').onclick=()=>{selected.clear();records.filter(inQ).forEach(r=>selected.add(r.rid));renderAll()};
+$('#qPending').onclick=()=>{selected.clear();records.filter(r=>inQ(r)&&!r.issuedAt).forEach(r=>selected.add(r.rid));renderAll();if(!selected.size)toast('Everyone has been printed already')};
 $('#qClear').onclick=()=>{selected.clear();renderAll()};
 $('#thumbs').addEventListener('click',e=>{if(!e.target.classList.contains('x'))return;selected.delete(e.target.closest('.tcard').dataset.rid);renderAll()});
 function renderFind(){const q=norm($('#qFind').value);const box=$('#qFindRes');if(q.length<2){box.innerHTML='';return}
@@ -1126,7 +1280,7 @@ $('#qFind').oninput=renderFind;
 $('#qFindRes').addEventListener('click',e=>{const b=e.target.closest('[data-qr]');if(!b)return;const id=b.dataset.qr;selected.has(id)?selected.delete(id):selected.add(id);renderAll();renderFind()});
 function prog(p){const e=$('#prog');e.style.display=p==null?'none':'block';e.firstElementChild.style.width=(p||0)*100+'%'}
 async function markIssued(list){if(!$('#markIssued').checked)return;const now=new Date().toISOString();list.forEach(r=>{r.issuedAt=now;saveRec(r)});renderTable();renderStats()}
-async function buildPDF(list){
+async function buildPDF(list){/* list = card items {r,duties} */
     await fontsReady;const L=sheetLayout();if(!L.fits)throw new Error('layout');
     const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:[L.pw,L.ph],orientation:L.pw>L.ph?'l':'p'});
     const {cw,ch,cols,g:gap,mx,my,per}=L;const crop=$('#cropMarks').checked;const cl=Math.min(3,Math.max(1,gap/2+1.5));
@@ -1135,16 +1289,16 @@ async function buildPDF(list){
     const total=list.length*(S.back?2:1);let done=0;
     for(let p=0;p<list.length;p+=per){const chunk=list.slice(p,p+per);
       if(p>0)doc.addPage();
-      for(const [i,r] of chunk.entries()){const c=i%cols,rw=Math.floor(i/cols);const cv=await drawFront(r);doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',mx+c*(cw+gap),my+rw*(ch+gap),cw,ch);prog(++done/total)}
+      for(const [i,it] of chunk.entries()){const c=i%cols,rw=Math.floor(i/cols);const cv=await drawFront(it.r,it.duties);doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',mx+c*(cw+gap),my+rw*(ch+gap),cw,ch);prog(++done/total)}
       marks(chunk.length,false);
-      if(S.back){doc.addPage();for(const [i,r] of chunk.entries()){const c=cols-1-(i%cols),rw=Math.floor(i/cols);const cv=await drawBack(r);doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',mx+c*(cw+gap),my+rw*(ch+gap),cw,ch);prog(++done/total)}marks(chunk.length,true)}
+      if(S.back){doc.addPage();for(const [i,it] of chunk.entries()){const c=cols-1-(i%cols),rw=Math.floor(i/cols);const cv=await drawBack(it.r,it.duties);doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',mx+c*(cw+gap),my+rw*(ch+gap),cw,ch);prog(++done/total)}marks(chunk.length,true)}
     }
     prog(null);return doc;
 }
 $('#btnPDF').onclick=async()=>{
   const list=selRecs();if(!list.length)return;const b=$('#btnPDF');b.disabled=true;$('#dlNote').textContent='Building PDF…';
-  try{const doc=await buildPDF(list);const blob=doc.output('blob');$('#dlNote').textContent='';
-    if(await saveFile(`Videographer-ID-cards-${list.length}.pdf`,blob)){await markIssued(list);toast('PDF saved')}
+  try{const items=cardItems(list);if(!items.length)throw new Error('none');const doc=await buildPDF(items);const blob=doc.output('blob');$('#dlNote').textContent='';
+    if(await saveFile(`ID-cards-${items.length}.pdf`,blob)){await markIssued(list);toast('PDF saved')}
   }catch(e){console.error(e);toast('Could not build PDF');prog(null)}
   b.disabled=false;
 };
@@ -1152,7 +1306,7 @@ $('#btnPrint').onclick=async()=>{
   const list=selRecs();if(!list.length)return;const b=$('#btnPrint');b.disabled=true;$('#dlNote').textContent='Preparing cards for printing…';
   // open the window first (inside the click) so pop-up blockers allow it
   let w=null;if(!IN_CLAUDE){try{w=window.open('','_blank');if(w)w.document.write('<p style="font:16px sans-serif;padding:30px">Preparing ID cards… please wait.</p>')}catch(e){w=null}}
-  try{const doc=await buildPDF(list);const blob=doc.output('blob');$('#dlNote').textContent='';
+  try{const items=cardItems(list);if(!items.length)throw new Error('none');const doc=await buildPDF(items);const blob=doc.output('blob');$('#dlNote').textContent='';
     if(w){w.location.href=URL.createObjectURL(blob);await markIssued(list);toast('Print window opened – press Ctrl+P there')}
     else if(await saveFile(`Videographer-ID-cards-${list.length}.pdf`,blob)){await markIssued(list);$('#dlNote').textContent='Saved as PDF. Open it and print at 100% (Actual size).'}
   }catch(e){console.error(e);toast('Could not build cards');prog(null);if(w)w.close()}
@@ -1160,17 +1314,17 @@ $('#btnPrint').onclick=async()=>{
 };
 $('#btnZIP').onclick=async()=>{
   const list=selRecs();if(!list.length)return;const b=$('#btnZIP');b.disabled=true;$('#dlNote').textContent='Building images…';
-  try{await fontsReady;const zip=new JSZip();for(const [i,r] of list.entries()){const safe=`${r.centre||'no-centre'}_${r.name||''}`.replace(/[^\w\-]+/g,'_');
-      const f=await drawFront(r);zip.file(`${safe}_front.png`,f.toDataURL('image/png').split(',')[1],{base64:true});
-      if(S.back){const bk=await drawBack(r);zip.file(`${safe}_back.png`,bk.toDataURL('image/png').split(',')[1],{base64:true})}prog((i+1)/list.length)}
+  try{await fontsReady;const zip=new JSZip();const items=cardItems(list);for(const [i,it] of items.entries()){const r=it.r;const se=it.duties.length===1?sessionOf(it.duties[0].sid):null;const safe=`${(it.duties[0]||{}).centre||'no-centre'}_${se?se.date+'_'+se.name+'_':''}${r.name||''}`.replace(/[^\w\-]+/g,'_');
+      const f=await drawFront(r,it.duties);zip.file(`${safe}_front.png`,f.toDataURL('image/png').split(',')[1],{base64:true});
+      if(S.back){const bk=await drawBack(r,it.duties);zip.file(`${safe}_back.png`,bk.toDataURL('image/png').split(',')[1],{base64:true})}prog((i+1)/list.length)}
     const blob=await zip.generateAsync({type:'blob'});prog(null);$('#dlNote').textContent='';
     if(await saveFile(`Videographer-ID-cards.zip`,blob)){await markIssued(list);toast('Images ready')}
   }catch(e){console.error(e);toast('Could not build images');prog(null)}
   b.disabled=false;
 };
 $('#btnList').onclick=async()=>{const list=selRecs();if(!list.length){toast('Select people first');return}
-  const rows=sheetRows(list).map(r=>{const o={...r};delete o['Card Issued On'];return o});
-  const wb=XLSX.utils.book_new();const ws=XLSX.utils.json_to_sheet(rows);autoCols(ws,rows);XLSX.utils.book_append_sheet(wb,ws,'Centre-wise');
+  const rows=dutyRows(list.map(x=>x.r?x.r:x).filter((r,i,a)=>a.indexOf(r)===i).map(r=>qSid?{...r,duties:(r.duties||[]).filter(d=>d.sid===qSid)}:r));if(!rows.length){toast('Selected people have no duties');return}
+  const wb=XLSX.utils.book_new();const ws=XLSX.utils.json_to_sheet(rows);autoCols(ws,rows);XLSX.utils.book_append_sheet(wb,ws,sessions.length?'Shift-wise':'Centre-wise');
   await saveFile('centre-wise-videographer-list.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})))};
 
 /* ================= nav ================= */
