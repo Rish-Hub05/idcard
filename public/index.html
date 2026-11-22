@@ -51,6 +51,11 @@ button.go:disabled{opacity:.6}
 .done{text-align:center;padding:30px 18px}
 .done .tick{width:74px;height:74px;border-radius:50%;background:var(--ok);color:#fff;font-size:42px;display:grid;place-items:center;margin:0 auto 14px}
 .done .rid{display:inline-block;margin:10px 0;padding:10px 18px;border-radius:10px;background:#f1f5f9;font-weight:800;font-size:22px;letter-spacing:.04em}
+.topedit{text-align:center;margin:0 0 14px;font-size:15px}
+.topedit a,.lnk{color:var(--c);font-weight:700}
+.editbar{background:#eef4ff;border:1px solid #c7d7fe;color:#1e3a8a;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.linkrow{display:flex;gap:8px;margin-top:8px}.linkrow input{font-size:13px;padding:10px}
+.btn2{border:1.5px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block}
 .hp{position:absolute;left:-9999px;height:0;overflow:hidden}
 .center{text-align:center;color:var(--mute);padding:40px 10px}
 footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
@@ -63,9 +68,22 @@ footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
   <div class="ev" id="event"></div><div class="evd" id="eventDate"></div>
   <div id="loading" class="center">Loading…</div>
   <div id="closed" class="center" hidden></div>
+  <div class="topedit" id="topEdit" hidden>Already registered? <a href="#" id="goEdit">Correct your details →</a></div>
+
+  <form id="findF" class="card" novalidate hidden>
+    <h2>Find your registration <span class="hint">/ अपना पंजीकरण खोजें</span></h2>
+    <div class="hint">Enter the registration number you got after submitting (e.g. JV-R012), your mobile number and date of birth.</div>
+    <div class="banner" id="findBanner"></div>
+    <label>Registration number <span class="hi">/ पंजीकरण संख्या</span></label><input name="id" placeholder="JV-R012" autocapitalize="characters" autocomplete="off">
+    <label>Mobile number <span class="hi">/ मोबाइल</span></label><input name="mobile" inputmode="numeric" maxlength="14">
+    <label>Date of birth <span class="hi">/ जन्म तिथि</span></label><input name="dob" type="date">
+    <button class="go" type="submit" id="findGo" style="margin-top:16px">Find my registration</button>
+    <p style="text-align:center"><a href="/" class="lnk">← Back to new registration</a></p>
+  </form>
 
   <form id="f" novalidate hidden>
     <div class="note" id="note" hidden></div>
+    <div class="editbar" id="editBar" hidden></div>
     <div class="banner" id="banner"></div>
 
     <div class="card">
@@ -110,18 +128,23 @@ footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
 
   <div id="done" class="card done" hidden>
     <div class="tick">✓</div>
-    <h2 style="font-size:22px">Registration received</h2>
-    <div class="hint">पंजीकरण सफल रहा</div>
+    <h2 style="font-size:22px" id="doneTitle">Registration received</h2>
+    <div class="hint" id="doneHi">पंजीकरण सफल रहा</div>
     <div class="rid" id="doneId"></div>
-    <p class="hint" style="font-size:15px">Save this registration number. The organiser will review your details and contact you with your ID card.</p>
-    <button class="go" type="button" onclick="location.reload()" style="background:#fff;color:var(--ink);border:1.5px solid var(--line)">Register another person</button>
+    <p class="hint" style="font-size:15px" id="doneMsg">Save this registration number. The organiser will review your details and contact you with your ID card.</p>
+    <div id="doneEdit" hidden style="text-align:left;background:#f8fafc;border-radius:10px;padding:12px;margin:10px 0">
+      <b>Made a mistake?</b> <span class="hint">Use this link to correct your details (until your ID card is printed). Save it or send it to yourself.</span>
+      <div class="linkrow"><input id="editUrl" readonly><button class="btn2" type="button" id="copyEdit">Copy</button></div>
+      <div style="margin-top:8px"><a class="btn2" id="waEdit" target="_blank" rel="noopener">Send to my WhatsApp</a></div>
+    </div>
+    <button class="go" type="button" onclick="location.href='/'" style="background:#fff;color:var(--ink);border:1.5px solid var(--line)">Register another person</button>
   </div>
   <footer id="foot"></footer>
 </main>
 
 <script>
 const $=s=>document.querySelector(s);
-let photoData=null;
+let photoData=null;let CFG={};let editToken=null;let editData=null;
 async function init(){
   let c;
   try{const r=await fetch('/api/config');c=await r.json();if(!r.ok)throw 0}catch(e){$('#loading').textContent='Could not load the form. Check your internet and refresh.';return}
@@ -131,10 +154,41 @@ async function init(){
   if(c.logo){$('#logo').src=c.logo;$('#logo').hidden=false}
   $('#foot').textContent=c.org+(c.subtitle?' · '+c.subtitle:'');
   $('#loading').hidden=true;
-  if(!c.open){$('#closed').hidden=false;$('#closed').textContent=c.closedNote;return}
+  CFG=c;
+  const tok=new URLSearchParams(location.search).get('edit');
+  if(tok&&c.selfEdit){await loadEdit(tok);return}
+  if(!c.open){$('#closed').hidden=false;$('#closed').textContent=c.closedNote;if(c.selfEdit){$('#topEdit').hidden=false}return}
+  if(c.selfEdit)$('#topEdit').hidden=false;
   if(c.note){$('#note').hidden=false;$('#note').textContent=c.note}
   $('#f').hidden=false;
 }
+/* ---------- correcting an existing registration ---------- */
+$('#goEdit').onclick=e=>{e.preventDefault();$('#f').hidden=true;$('#closed').hidden=true;$('#topEdit').hidden=true;$('#note').hidden=true;$('#findF').hidden=false;window.scrollTo(0,0)};
+$('#findF').onsubmit=async e=>{e.preventDefault();const F=$('#findF');const bn=$('#findBanner');bn.className='banner';
+  const d={action:'find',id:F.id.value.trim(),mobile:F.mobile.value.replace(/\D/g,''),dob:F.dob.value};
+  if(!d.id||d.mobile.length<10||!d.dob){bn.className='banner e';bn.textContent='Fill in all three fields.';return}
+  const b=$('#findGo');b.disabled=true;b.textContent='Searching…';
+  try{const r=await fetch('/api/self',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||'Not found');history.replaceState(null,'','/?edit='+encodeURIComponent(j.token));startEdit(j.token,j.data)}
+  catch(err){bn.className='banner e';bn.textContent=err.message}
+  b.disabled=false;b.textContent='Find my registration'};
+async function loadEdit(tok){
+  try{const r=await fetch('/api/self',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'load',token:tok})});const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||'Link not valid');startEdit(j.token,j.data)}
+  catch(err){$('#findF').hidden=false;const bn=$('#findBanner');bn.className='banner e';bn.textContent=err.message}}
+function startEdit(tok,d){
+  editToken=tok;editData=d;$('#findF').hidden=true;$('#topEdit').hidden=true;$('#note').hidden=true;$('#f').hidden=false;
+  $('#title').textContent='Correct your registration';
+  const set=(n,v)=>{if(f[n])f[n].value=v||''};
+  set('name',d.name);set('father',d.father);set('mobile',d.mobile);set('dob',d.dob);set('blood',d.blood);set('email',d.email);set('address',d.address);set('policeStation',d.policeStation);
+  f.querySelectorAll('[name=gender]').forEach(x=>x.checked=x.value===d.gender);
+  f.aadhaar.value='';f.aadhaar.placeholder=`Leave blank to keep XXXX XXXX ${d.aadhaarLast4}`;
+  document.querySelector('[data-f=aadhaar] label').innerHTML='Aadhaar number <span class="hi">/ आधार संख्या – only if it was wrong</span>';
+  if(d.photo){$('#phBox').style.backgroundImage=`url(${d.photo})`;$('#phBox').textContent='';$('#phText').textContent='Current photo (tap to change)'}
+  const eb=$('#editBar');eb.hidden=false;eb.innerHTML=`Editing registration <b>${d.id}</b>. Change what is wrong and press <b>Save changes</b>.`;
+  const go=$('#go');go.textContent='Save changes / बदलाव सहेजें';
+  if(d.locked){eb.innerHTML=`Your ID card (<b>${d.id}</b>) has already been printed, so details can't be changed here. Please contact the organiser.`;go.disabled=true;f.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true)}
+  window.scrollTo(0,0)}
 /* photo: crop to 4:5, max 720x900, jpeg */
 $('#phBtn').onclick=()=>$('#phFile').click();
 $('#phFile').onchange=async e=>{
@@ -167,11 +221,11 @@ function collect(){const g=n=>(f[n]?.value||'').trim();return{name:g('name'),fat
   aadhaar:g('aadhaar').replace(/\D/g,''),gender:(f.querySelector('[name=gender]:checked')||{}).value||'',blood:g('blood'),email:g('email'),address:g('address'),
   policeStation:g('policeStation'),consent:f.consent.checked,website:g('website'),photo:photoData}}
 function check(d){const e={};
-  if(!photoData)e.photo='Please add your photo';
+  if(!photoData&&!editToken)e.photo='Please add your photo';
   if(d.name.length<2)e.name='Enter your full name';if(d.father.length<2)e.father="Enter your father's name";
   if(!/^[6-9]\d{9}$/.test(d.mobile))e.mobile='Enter a valid 10-digit mobile number';
   if(!d.dob)e.dob='Enter date of birth';
-  if(!validAadhaar(d.aadhaar))e.aadhaar=d.aadhaar.length!==12?'Aadhaar must be 12 digits':'This Aadhaar number is not valid. Please check it.';
+  if(!(editToken&&!d.aadhaar)&&!validAadhaar(d.aadhaar))e.aadhaar=d.aadhaar.length!==12?'Aadhaar must be 12 digits':'This Aadhaar number is not valid. Please check it.';
   if(!d.gender)e.gender='Choose gender';if(d.address.length<5)e.address='Enter your address';if(d.policeStation.length<2)e.policeStation='Enter your police station';
   if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email))e.email='Check the email address';
   if(!d.consent)e.consent='Please tick this box to continue';return e}
@@ -179,11 +233,18 @@ f.onsubmit=async ev=>{ev.preventDefault();$('#banner').className='banner';
   const d=collect();const e=check(d);Object.keys(e).forEach(k=>setErr(k,e[k]));
   if(Object.keys(e).length){$('#banner').className='banner e';$('#banner').textContent='Please fix the highlighted fields.';document.querySelector('.bad')?.scrollIntoView({behavior:'smooth',block:'center'});return}
   const b=$('#go');b.disabled=true;b.textContent='Submitting… please wait';
-  try{const r=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
+  try{const url=editToken?'/api/self':'/api/register';const payload=editToken?{...d,action:'save',token:editToken}:d;
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await r.json().catch(()=>({}));
     if(!r.ok){if(j.errors)Object.entries(j.errors).forEach(([k,m])=>setErr(k,m));throw new Error(j.error||'Could not submit. Please try again.')}
-    f.hidden=true;$('#done').hidden=false;$('#doneId').textContent=j.id;window.scrollTo({top:0,behavior:'smooth'});
+    f.hidden=true;$('#editBar').hidden=true;$('#done').hidden=false;$('#doneId').textContent=j.id;
+    const tok=editToken||j.editToken;
+    if(editToken){$('#doneTitle').textContent='Changes saved';$('#doneHi').textContent='बदलाव सहेजे गए';$('#doneMsg').textContent='Your corrected details have been sent to the organiser.'}
+    if(tok&&CFG.selfEdit){const u=location.origin+'/?edit='+encodeURIComponent(tok);$('#doneEdit').hidden=false;$('#editUrl').value=u;
+      $('#waEdit').href='https://wa.me/?text='+encodeURIComponent(`My registration ${j.id} – link to correct details: ${u}`);
+      $('#copyEdit').onclick=async()=>{try{await navigator.clipboard.writeText(u);$('#copyEdit').textContent='Copied ✓'}catch(e){$('#editUrl').select()}}}
+    window.scrollTo({top:0,behavior:'smooth'});
   }catch(err){$('#banner').className='banner e';$('#banner').textContent=err.message;window.scrollTo({top:0,behavior:'smooth'})}
-  b.disabled=false;b.textContent='Submit registration / जमा करें';
+  b.disabled=false;b.textContent=editToken?'Save changes / बदलाव सहेजें':'Submit registration / जमा करें';
 };
 init();
 </script>

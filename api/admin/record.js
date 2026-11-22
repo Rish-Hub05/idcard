@@ -3,7 +3,9 @@ import { people } from '../_lib/db.js';
 import { ok, fail, onlyMethods, requireAdmin, body, clean, checkPhotoDataUrl, uploadPhoto, deletePhoto } from '../_lib/util.js';
 
 const TEXT = { id: 40, name: 80, father: 80, mobile: 20, policeStation: 60, address: 250, centre: 20, designation: 60, blood: 5, dob: 20, email: 100,
-  aadhaar: 20, pan: 20, voterId: 30, dl: 30, gender: 10, age: 5, status: 20, source: 10, photoFile: 120, createdAt: 40, sno: 10 };
+  aadhaar: 20, pan: 20, voterId: 30, dl: 30, gender: 10, age: 5, status: 20, source: 10, photoFile: 120, createdAt: 40, sno: 10, selfEditedAt: 40 };
+
+const SELF_FIELDS = ['name', 'father', 'mobile', 'aadhaar', 'gender', 'dob', 'age', 'address', 'policeStation', 'blood', 'email', 'photo', 'photoPublicId'];
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['PUT', 'DELETE'])) return;
@@ -37,10 +39,19 @@ export default async function handler(req, res) {
       await deletePhoto(existing.photoPublicId);
       doc.photo = null; doc.photoPublicId = null;
     }
+    // If the person corrected their own details after this dashboard copy was loaded, keep their corrections.
+    let merged = false;
+    if (existing?.selfEditedAt && existing.selfEditedAt > (doc.selfEditedAt || '')) {
+      for (const k of SELF_FIELDS) doc[k] = existing[k] ?? doc[k];
+      doc.selfEditedAt = existing.selfEditedAt;
+      if (existing.status === 'edited') doc.status = 'edited';
+      merged = true;
+    }
     doc.createdAt = existing?.createdAt || doc.createdAt || new Date().toISOString();
     doc.updatedAt = new Date().toISOString();
     await col.replaceOne({ rid }, doc, { upsert: true });
-    ok(res, { ok: true, photo: doc.photo });
+    const { _id, ...out } = doc;
+    ok(res, merged ? { ok: true, photo: doc.photo, record: out } : { ok: true, photo: doc.photo });
   } catch (e) {
     console.error(e);
     fail(res, 500, 'Could not save');

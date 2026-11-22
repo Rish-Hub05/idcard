@@ -8,6 +8,7 @@ export default async function handler(req, res) {
     const s = (await getMeta('settings', {})) || {};
     ok(res, {
       open: s.regOpen !== false,
+      selfEdit: s.selfEdit !== false,
       org: s.org || 'J.V. ENTERPRISES',
       subtitle: s.subtitle || '',
       event: s.regShowEvent ? (s.regEvent ?? s.event ?? '') : '',

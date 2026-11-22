@@ -540,7 +540,7 @@ async function apiFetch(url,opt={}){const r=await fetch(url,{credentials:'same-o
   if(r.status===401){showLogin();throw new Error('Not logged in')}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('Server error '+r.status));return d}
 function apiStore(){return {kind:'api',
   load:async()=>{const d=await apiFetch('/api/admin/data');return {recs:d.recs||[],settings:d.settings,centres:d.centres,sessions:d.sessions}},
-  saveRec:async r=>{const d=await apiFetch('/api/admin/record?rid='+encodeURIComponent(r.rid),{method:'PUT',body:JSON.stringify(r)});if(d.photo!==undefined&&r.photo!==d.photo){r.photo=d.photo;renderTable()}},
+  saveRec:async r=>{const d=await apiFetch('/api/admin/record?rid='+encodeURIComponent(r.rid),{method:'PUT',body:JSON.stringify(r)});if(d.record){Object.assign(r,d.record);renderAll();toast(`${r.name} had corrected their details – kept their changes`)}else if(d.photo!==undefined&&r.photo!==d.photo){r.photo=d.photo;renderTable()}},
   delRec:rid=>apiFetch('/api/admin/record?rid='+encodeURIComponent(rid),{method:'DELETE'}),
   saveSettings:v=>apiFetch('/api/admin/meta?key=settings',{method:'PUT',body:JSON.stringify({value:v})}),
   saveCentres:c=>apiFetch('/api/admin/meta?key=centres',{method:'PUT',body:JSON.stringify({list:c})}),
@@ -579,9 +579,12 @@ async function initStore(){
 }
 async function refreshFromServer(quiet){
   if(!store||store.kind!=='api')return;
-  try{const d=await store.load();const have=new Set(records.map(r=>r.rid));const fresh=(d.recs||[]).filter(r=>!have.has(r.rid));
-    if(fresh.length){records.push(...fresh);records.sort((a,b)=>(a.order||0)-(b.order||0));renderAll();toast(`${fresh.length} new registration${fresh.length>1?'s':''} received`)}
-    else if(!quiet)toast('No new registrations')}catch(e){if(!quiet)toast(e.message)}}
+  try{const d=await store.load();const byRid=new Map(records.map(r=>[r.rid,r]));const fresh=[];let edited=0;
+    (d.recs||[]).forEach(sr=>{const lr=byRid.get(sr.rid);if(!lr){fresh.push(sr);return}
+      if(sr.selfEditedAt&&sr.selfEditedAt>(lr.selfEditedAt||'')&&editing!==lr){Object.assign(lr,sr);edited++}});
+    if(fresh.length){records.push(...fresh);records.sort((a,b)=>(a.order||0)-(b.order||0))}
+    if(fresh.length||edited){renderAll();toast([fresh.length?`${fresh.length} new registration${fresh.length>1?'s':''}`:'',edited?`${edited} corrected by the person`:''].filter(Boolean).join(' · '))}
+    else if(!quiet)toast('No new registrations or changes')}catch(e){if(!quiet)toast(e.message)}}
 $('#btnRefresh').onclick=()=>refreshFromServer(false);
 $('#btnLogout').onclick=async()=>{await fetch('/api/admin/login',{method:'DELETE'});location.reload()};
 $('#btnShare').onclick=()=>{
@@ -593,11 +596,12 @@ $('#btnShare').onclick=()=>{
     <div style="text-align:center;margin:14px 0" id="regQr"></div>
     <label class="f"><input type="checkbox" id="regOpen" ${S.regOpen!==false?'checked':''}> Registration is open</label>
     <label class="f">Form heading</label><input type="text" id="regTitle" value="${esc(S.regTitle||'Videographer Registration')}">
+    <label class="f"><input type="checkbox" id="regSelfEdit" ${S.selfEdit!==false?'checked':''}> Let people correct their own details (until their card is printed)</label>
     <label class="f"><input type="checkbox" id="regShowEvent" ${S.regShowEvent?'checked':''}> Show exam name &amp; date on the form</label>
     <div id="regEvBox" ${S.regShowEvent?'':'hidden'}><label class="f">Exam name line</label><input type="text" id="regEvent" value="${esc(S.regEvent??S.event??'')}">
     <label class="f">Date line</label><input type="text" id="regEventDate" value="${esc(S.regEventDate??S.eventDate??'')}" placeholder="e.g. 17 &amp; 18 Nov 2026 · 2 shifts daily"></div>
     <label class="f">Message on the form (optional)</label><textarea id="regNote" placeholder="e.g. Last date 15 Nov. Bring original Aadhaar on exam day.">${esc(S.regNote||'')}</textarea>`,
-   [['Save',()=>{S.regOpen=$('#regOpen').checked;S.regTitle=$('#regTitle').value.trim();S.regNote=$('#regNote').value.trim();S.regShowEvent=$('#regShowEvent').checked;S.regEvent=$('#regEvent').value.trim();S.regEventDate=$('#regEventDate').value.trim();saveSettingsNow();toast(S.regOpen?'Registration is open':'Registration closed')},'pri'],['Close']]);
+   [['Save',()=>{S.regOpen=$('#regOpen').checked;S.regTitle=$('#regTitle').value.trim();S.regNote=$('#regNote').value.trim();S.regShowEvent=$('#regShowEvent').checked;S.selfEdit=$('#regSelfEdit').checked;S.regEvent=$('#regEvent').value.trim();S.regEventDate=$('#regEventDate').value.trim();saveSettingsNow();toast(S.regOpen?'Registration is open':'Registration closed')},'pri'],['Close']]);
   const q=qrCanvas(url,440);q.style.width='180px';$('#regQr').appendChild(q);
   $('#regShowEvent').onchange=e=>{$('#regEvBox').hidden=!e.target.checked};
   $('#copyUrl').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){$('#regUrl').select();toast('Press Ctrl+C to copy')}};
@@ -659,14 +663,14 @@ function centreOptions(sel,blank='— No centre —'){return `<option value="">$
 
 /* ================= render: records ================= */
 function renderFilter(){const f=$('#filter'),cur=f.value||'all';
-  f.innerHTML=`<option value="all">All videographers</option>${records.some(isNew)?`<option value="new">🆕 New registrations (${records.filter(isNew).length})</option>`:''}<option value="sel">Selected only</option><option value="assigned">${sessions.length?'With a duty':'With a centre'}</option><option value="unassigned">${sessions.length?'No duty':'No centre'}</option><option value="pending">Card not issued</option><option value="issued">Card issued</option><option value="check">Needs checking</option>`+
+  f.innerHTML=`<option value="all">All videographers</option>${records.some(isNew)?`<option value="new">🆕 New &amp; edited (${records.filter(isNew).length})</option>`:''}<option value="sel">Selected only</option><option value="assigned">${sessions.length?'With a duty':'With a centre'}</option><option value="unassigned">${sessions.length?'No duty':'No centre'}</option><option value="pending">Card not issued</option><option value="issued">Card issued</option><option value="check">Needs checking</option>`+
    centres.map(c=>`<option value="c:${esc(c.code)}">Centre ${esc(c.code)}</option>`).join('');f.value=cur;if(!f.value)f.value='all';
   $('#bulkCentre').innerHTML='<option value="__">Choose centre…</option>'+centreOptions('','— Remove centre —');
   const ap=$('.sesPick');ap.hidden=!sessions.length;if(sessions.length){if(activeSid&&!sessionOf(activeSid))activeSid=sessions[0].sid;
     $('#activeSes').innerHTML='<option value="">All dates & shifts (view only)</option>'+sessions.map(se=>`<option value="${se.sid}">${esc(sesLabel(se,{time:true}))}</option>`).join('');$('#activeSes').value=activeSid}}
 let issuesCache=new Map();
-const isNew=r=>r.status==='new';
-function markReviewed(r){if(r.status==='new'){r.status='reviewed';return true}return false}
+const isNew=r=>r.status==='new'||r.status==='edited';
+function markReviewed(r){if(isNew(r)){r.status='reviewed';return true}return false}
 function visible(){
   const qq=norm($('#q').value), f=$('#filter').value||'all';
   return records.filter(r=>{
@@ -685,7 +689,7 @@ function visible(){
 function renderStats(){
   const tot=records.length, iss=records.filter(r=>r.issuedAt).length, asg=records.filter(hasDuty).length;
   const nw=records.filter(isNew).length;$('#navNew').hidden=!nw;$('#navNew').textContent=nw;$('#markReviewed').hidden=!records.some(r=>isNew(r)&&selected.has(r.rid));
-  $('#stats').innerHTML=(nw?`<div style="border-color:#2563eb;cursor:pointer" onclick="$('#filter').value='new';renderTable()"><b style="color:#2563eb">${nw}</b><span>New registrations – review</span></div>`:'')+`<div><b>${tot}</b><span>Videographers</span></div><div><b>${asg}</b><span>${sessions.length?'With a duty':'Assigned to a centre'}</span></div><div><b>${selected.size}</b><span>Selected for cards</span></div><div><b>${iss}</b><span>Cards issued</span></div><div><b>${issuesCache.size}</b><span>Need checking</span></div>`;
+  $('#stats').innerHTML=(nw?`<div style="border-color:#2563eb;cursor:pointer" onclick="$('#filter').value='new';renderTable()"><b style="color:#2563eb">${nw}</b><span>New / edited – review</span></div>`:'')+`<div><b>${tot}</b><span>Videographers</span></div><div><b>${asg}</b><span>${sessions.length?'With a duty':'Assigned to a centre'}</span></div><div><b>${selected.size}</b><span>Selected for cards</span></div><div><b>${iss}</b><span>Cards issued</span></div><div><b>${issuesCache.size}</b><span>Need checking</span></div>`;
   $('#selInfo').innerHTML=selected.size?`<b>${selected.size}</b> selected → Print cards tab`:'';
 }
 function dutyChips(r){const ds=dutiesOf(r);if(!ds.length)return '<span class="small muted">No duty</span>';
@@ -700,7 +704,7 @@ function renderTable(){
   for(const r of v){const s=selected.has(r.rid);const iss=issuesCache.get(r.rid);
     h+=`<tr class="${s?'sel':''} ${isNew(r)?'newrow':''}" data-rid="${r.rid}"><td><input type="checkbox" class="rchk" ${s?'checked':''}></td>
     <td class="ph">${r.photo?`<img src="${esc(thumb(r.photo))}" data-ph title="Change photo" loading="lazy">`:`<div class="noph" data-ph title="Add photo (optional)">+</div>`}</td>
-    <td class="small">${esc(r.id)}</td><td><b>${esc(r.name)}</b>${isNew(r)?' <span class="pill new">NEW</span>':''}</td><td>${esc(r.father)}</td>
+    <td class="small">${esc(r.id)}</td><td><b>${esc(r.name)}</b>${r.status==='new'?' <span class="pill new">NEW</span>':r.status==='edited'?' <span class="pill warn" title="The person corrected their details">EDITED</span>':''}</td><td>${esc(r.father)}</td>
     <td>${esc(r.mobile)}${iss?` <span class="pill warn" title="${esc(iss)}">check</span>`:''}</td><td class="small">${esc(r.policeStation)}</td>
     <td>${sessions.length&&!activeSid?dutyChips(r):`<select class="rcen">${centreOptions(dutyAt(r,activeSid))}</select>`}${sessions.length&&activeSid&&dutiesOf(r).length?`<div class="small muted" style="margin-top:3px">${dutiesOf(r).length} dut${dutiesOf(r).length>1?'ies':'y'} total</div>`:''}</td>
     <td>${r.issuedAt?`<span class="pill ok">Issued ${esc(fmtDate(r.issuedAt))}</span>`:'<span class="pill no">Pending</span>'}</td>
@@ -813,7 +817,7 @@ let editing=null,editingNew=false,editPhotoData=undefined;
 const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 function openEdit(r,isNew=false){
   editing=r;editingNew=isNew;editPhotoData=r.photo||null;
-  $('#editTitle').innerHTML=isNew?'Add person':esc('Edit '+(r.name||'person'))+(r.source==='self'?` <span class="small muted" style="font-weight:400">· registered ${esc(fmtDate(r.createdAt||''))} via link${r.status==='new'?' · <span class="pill new">NEW</span>':''}</span>`:'');
+  $('#editTitle').innerHTML=isNew?'Add person':esc('Edit '+(r.name||'person'))+(r.source==='self'?` <span class="small muted" style="font-weight:400">· registered ${esc(fmtDate(r.createdAt||''))} via link${r.selfEditedAt?' · corrected by them '+esc(fmtDate(r.selfEditedAt)):''}${r.status==='new'?' · <span class="pill new">NEW</span>':r.status==='edited'?' · <span class="pill warn">EDITED</span>':''}</span>`:'');
   $('#editFields').innerHTML=FIELDS.map(f=>f.k==='centre'?`<div><label class="f">${f.l}</label><select data-ef="centre">${centreOptions(r.centre)}</select></div>`
     :`<div ${f.k==='address'?'style="grid-column:1/-1"':''}><label class="f">${f.l}</label><input type="text" data-ef="${f.k}" value="${esc(r[f.k]||'')}"></div>`).join('');
   if(sessions.length){const box=document.createElement('div');box.style.gridColumn='1/-1';box.innerHTML=`<label class="f">Duties (date &amp; shift → centre)</label>`+sessions.map(se=>`<div class="row" style="margin:4px 0;flex-wrap:nowrap"><span class="small" style="min-width:210px">${esc(sesLabel(se,{time:true}))}</span><select data-duty="${se.sid}" style="flex:1">${centreOptions(dutyAt(r,se.sid),'— Not on duty —')}</select></div>`).join('');

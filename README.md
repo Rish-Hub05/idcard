@@ -80,6 +80,15 @@ If you change environment variables later, go to **Deployments → ⋯ → Redep
 6. **Card design** controls size, cards per sheet, text sizes and labels. Design changes are saved to the database.
 7. **Print cards**: pick centres or people, then print or save as PDF.
 
+## People correcting their own details
+
+- **Two ways in:**
+  - After registering, people see an **edit link**, which they can copy or send to their own WhatsApp.
+  - They can also use **"Already registered? Correct your details"** on the form, with their registration number (e.g. JV-R012), mobile number and date of birth.
+- **What they can change:** any field, including the photo. They type their Aadhaar number again only if it was wrong.
+- **In your dashboard:** corrected registrations are marked **EDITED**, and the person's changes are never overwritten by an older dashboard copy.
+- **When it stops:** editing stops once their card is marked printed. You can turn self-editing off in **🔗 Registration link**.
+
 ## Privacy notes
 
 - **Aadhaar check:** numbers must pass the official Verhoeff checksum. The same Aadhaar can't register twice.
@@ -95,6 +104,7 @@ public/index.html          registration form
 public/admin/index.html    dashboard (card designer + printing)
 api/config.js              public form settings
 api/register.js            receives registrations, uploads photo
+api/self.js                lets a person find and correct their registration
 api/admin/login.js         login / logout
 api/admin/data.js          load everything for the dashboard
 api/admin/record.js        save / delete one person

@@ -121,3 +121,53 @@ export async function deletePhoto(publicId) {
   if (!publicId || process.env.CLOUDINARY_MOCK) return;
   try { cloudInit(); await cloudinary.uploader.destroy(publicId, { invalidate: true }); } catch (e) { console.error('cloudinary destroy', e?.message); }
 }
+
+/* ---------- self-service edit link (signed, no expiry; edits stop once the card is printed) ---------- */
+export function makeEditToken(rid) {
+  const p = Buffer.from(String(rid)).toString('base64url');
+  return p + '.' + sign('edit:' + p).slice(0, 22);
+}
+export function readEditToken(t) {
+  const [p, sig] = String(t || '').split('.');
+  if (!p || !sig) return null;
+  const expect = sign('edit:' + p).slice(0, 22);
+  if (expect.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(expect), Buffer.from(sig))) return null;
+  return Buffer.from(p, 'base64url').toString();
+}
+
+/* ---------- shared validation for registration + self-edit ---------- */
+const GENDERS = ['Male', 'Female', 'Other'];
+const BLOOD = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+export function validatePerson(b, { requirePhoto = true } = {}) {
+  const errors = {};
+  const r = {
+    name: clean(b.name, 80).toUpperCase(),
+    father: clean(b.father, 80),
+    mobile: digits(b.mobile).replace(/^91(?=\d{10}$)/, ''),
+    aadhaar: digits(b.aadhaar),
+    gender: clean(b.gender, 10),
+    dob: clean(b.dob, 10),
+    address: clean(b.address, 250),
+    policeStation: clean(b.policeStation, 60).toUpperCase(),
+    blood: clean(b.blood, 3),
+    email: clean(b.email, 100).toLowerCase(),
+  };
+  if (r.name.length < 2) errors.name = 'Enter your full name';
+  if (r.father.length < 2) errors.father = "Enter your father's name";
+  if (!validMobile(r.mobile)) errors.mobile = 'Enter a valid 10-digit mobile number';
+  if (!validAadhaar(r.aadhaar)) errors.aadhaar = 'Enter a valid 12-digit Aadhaar number';
+  if (!GENDERS.includes(r.gender)) errors.gender = 'Choose gender';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.dob)) errors.dob = 'Enter date of birth';
+  else {
+    const age = (Date.now() - new Date(r.dob).getTime()) / (365.25 * 864e5);
+    if (!(age >= 14 && age <= 90)) errors.dob = 'Check the date of birth';
+    else r.age = String(Math.floor(age));
+  }
+  if (r.address.length < 5) errors.address = 'Enter your address';
+  if (r.policeStation.length < 2) errors.policeStation = 'Enter your police station (thana)';
+  if (!BLOOD.includes(r.blood)) errors.blood = 'Choose a blood group';
+  if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) errors.email = 'Check the email address';
+  if (requirePhoto || b.photo) { const pe = checkPhotoDataUrl(b.photo); if (pe) errors.photo = pe; }
+  if (b.consent !== true) errors.consent = 'Please tick the consent box';
+  return { r, errors };
+}

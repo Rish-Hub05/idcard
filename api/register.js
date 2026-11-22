@@ -1,10 +1,7 @@
 // Public: self-registration with photo.
 import crypto from 'node:crypto';
 import { people, getMeta, nextSeq } from './_lib/db.js';
-import { ok, fail, onlyMethods, body, clean, digits, validAadhaar, validMobile, checkPhotoDataUrl, uploadPhoto, rateLimited } from './_lib/util.js';
-
-const GENDERS = ['Male', 'Female', 'Other'];
-const BLOOD = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+import { ok, fail, onlyMethods, body, validatePerson, uploadPhoto, rateLimited, makeEditToken } from './_lib/util.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['POST'])) return;
@@ -16,42 +13,12 @@ export default async function handler(req, res) {
     const settings = (await getMeta('settings', {})) || {};
     if (settings.regOpen === false) return fail(res, 403, 'Registration is closed.');
 
-    const errors = {};
-    const r = {
-      name: clean(b.name, 80).toUpperCase(),
-      father: clean(b.father, 80),
-      mobile: digits(b.mobile).replace(/^91(?=\d{10}$)/, ''),
-      aadhaar: digits(b.aadhaar),
-      gender: clean(b.gender, 10),
-      dob: clean(b.dob, 10),
-      address: clean(b.address, 250),
-      policeStation: clean(b.policeStation, 60).toUpperCase(),
-      blood: clean(b.blood, 3),
-      email: clean(b.email, 100).toLowerCase(),
-    };
-    if (r.name.length < 2) errors.name = 'Enter your full name';
-    if (r.father.length < 2) errors.father = "Enter your father's name";
-    if (!validMobile(r.mobile)) errors.mobile = 'Enter a valid 10-digit mobile number';
-    if (!validAadhaar(r.aadhaar)) errors.aadhaar = 'Enter a valid 12-digit Aadhaar number';
-    if (!GENDERS.includes(r.gender)) errors.gender = 'Choose gender';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.dob)) errors.dob = 'Enter date of birth';
-    else {
-      const age = (Date.now() - new Date(r.dob).getTime()) / (365.25 * 864e5);
-      if (!(age >= 14 && age <= 90)) errors.dob = 'Check the date of birth';
-      else r.age = String(Math.floor(age));
-    }
-    if (r.address.length < 5) errors.address = 'Enter your address';
-    if (r.policeStation.length < 2) errors.policeStation = 'Enter your police station (thana)';
-    if (!BLOOD.includes(r.blood)) errors.blood = 'Choose a blood group';
-    if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) errors.email = 'Check the email address';
-    const photoErr = checkPhotoDataUrl(b.photo);
-    if (photoErr) errors.photo = photoErr;
-    if (b.consent !== true) errors.consent = 'Please tick the consent box';
+    const { r, errors } = validatePerson(b, { requirePhoto: true });
     if (Object.keys(errors).length) return fail(res, 400, 'Please fix the highlighted fields', { errors });
 
     const col = await people();
     const dup = await col.findOne({ aadhaar: r.aadhaar });
-    if (dup) return fail(res, 409, `This Aadhaar number is already registered (ID ${dup.id || ''}). Contact the organiser to change details.`, { errors: { aadhaar: 'Already registered' } });
+    if (dup) return fail(res, 409, `This Aadhaar number is already registered (ID ${dup.id || ''}). Use “Edit my registration” at the top of the form to change your details.`, { errors: { aadhaar: 'Already registered' } });
 
     const photo = await uploadPhoto(b.photo, 'registrations');
     const seq = await nextSeq('regId');
@@ -64,6 +31,7 @@ export default async function handler(req, res) {
       photo: photo.url,
       photoPublicId: photo.publicId,
       centre: '',
+      duties: [],
       status: 'new',
       source: 'self',
       extra: {},
@@ -72,7 +40,7 @@ export default async function handler(req, res) {
       order: Date.now(),
     };
     await col.insertOne(doc);
-    ok(res, { ok: true, id: doc.id, name: doc.name });
+    ok(res, { ok: true, id: doc.id, name: doc.name, editToken: makeEditToken(doc.rid) });
   } catch (e) {
     console.error(e);
     fail(res, 500, 'Something went wrong on the server. Please try again.');
