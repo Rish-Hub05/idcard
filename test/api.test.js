@@ -66,11 +66,19 @@ await t('new exam is separate; design copied', async () => {
 });
 let ctok;
 await t('self-service: find + correct details; status becomes edited', async () => {
-  const f = await call('self.js', { method: 'POST', body: { action: 'find', id: reg.data.id.toLowerCase(), mobile: '9876543210', dob: '1995-01-01' } }); assert.equal(f.status, 200);
-  const s = await call('self.js', { method: 'POST', body: { action: 'save', token: f.data.token, ...person({ name: 'Test Fixed', aadhaar: '', photo: undefined }) } }); assert.equal(s.status, 200);
+  const f = await call('self.js', { method: 'POST', body: { action: 'find', mobile: '9876543210', dob: '1995-01-01' } }); assert.equal(f.status, 200);
+  // two test registrations share this mobile + DOB, so the person is asked to choose
+  assert.equal(f.data.choices.length, 2); const mine = f.data.choices.find((c) => c.id === reg.data.id);
+  const s = await call('self.js', { method: 'POST', body: { action: 'save', token: mine.token, ...person({ name: 'Test Fixed', aadhaar: '', photo: undefined }) } }); assert.equal(s.status, 200);
   const p = (await mockDb.collection('people').find({}).toArray()).find((x) => x.id === reg.data.id); assert.equal(p.name, 'TEST FIXED'); assert.equal(p.status, 'edited'); assert.ok(p.aadhaarEnc);
 });
-await t('self-service lookup with wrong DOB fails', async () => { const f = await call('self.js', { method: 'POST', body: { action: 'find', id: reg.data.id, mobile: '9876543210', dob: '1990-01-01' }, ip: '5.5.5.5' }); assert.equal(f.status, 404); });
+await t('self-service: single match opens directly', async () => {
+  const f = await call('self.js', { method: 'POST', body: { action: 'find', mobile: '9876543210', dob: '1995-01-01' }, ip: '6.6.6.1' });
+  assert.ok(f.data.choices); // still two
+  const r = await call('register.js', { method: 'POST', body: person({ name: 'Solo Person', mobile: '9123456780', dob: '1990-05-05', aadhaar: aad('51234567890') }), ip: '6.6.6.2' }); assert.equal(r.status, 200);
+  const g = await call('self.js', { method: 'POST', body: { action: 'find', mobile: '9123456780', dob: '1990-05-05' }, ip: '6.6.6.3' }); assert.equal(g.status, 200); assert.ok(g.data.token); assert.equal(g.data.data.id, r.data.id);
+});
+await t('self-service lookup with wrong DOB fails', async () => { const f = await call('self.js', { method: 'POST', body: { action: 'find', mobile: '9876543210', dob: '1990-01-01' }, ip: '5.5.5.5' }); assert.equal(f.status, 404); });
 await t('check-in: needs PIN; PIN login; mark present', async () => {
   data = await call('admin/data.js', { query: { exam: examId() } });
   const r0 = data.data.recs.find((r) => r.id === reg.data.id); ctok = r0.tokens.chk;

@@ -72,12 +72,12 @@ footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
 
   <form id="findF" class="card" novalidate hidden>
     <h2>Find your registration <span class="hint">/ अपना पंजीकरण खोजें</span></h2>
-    <div class="hint">Enter the registration number you got after submitting (e.g. JV-R012), your mobile number and date of birth.</div>
+    <div class="hint">Enter the mobile number and date of birth you used when registering.</div>
     <div class="banner" id="findBanner"></div>
-    <label>Registration number <span class="hi">/ पंजीकरण संख्या</span></label><input name="id" placeholder="JV-R012" autocapitalize="characters" autocomplete="off">
     <label>Mobile number <span class="hi">/ मोबाइल</span></label><input name="mobile" inputmode="numeric" maxlength="14">
     <label>Date of birth <span class="hi">/ जन्म तिथि</span></label><input name="dob" type="date">
     <button class="go" type="submit" id="findGo" style="margin-top:16px">Find my registration</button>
+    <div id="findChoices" hidden></div>
     <p style="text-align:center"><a href="/" class="lnk">← Back to new registration</a></p>
   </form>
 
@@ -167,13 +167,17 @@ async function init(){
 /* ---------- correcting an existing registration ---------- */
 $('#goEdit').onclick=e=>{e.preventDefault();$('#f').hidden=true;$('#closed').hidden=true;$('#topEdit').hidden=true;$('#note').hidden=true;$('#findF').hidden=false;window.scrollTo(0,0)};
 $('#findF').onsubmit=async e=>{e.preventDefault();const F=$('#findF');const bn=$('#findBanner');bn.className='banner';
-  const d={action:'find',id:F.id.value.trim(),mobile:F.mobile.value.replace(/\D/g,''),dob:F.dob.value};
-  if(!d.id||d.mobile.length<10||!d.dob){bn.className='banner e';bn.textContent='Fill in all three fields.';return}
-  const b=$('#findGo');b.disabled=true;b.textContent='Searching…';
+  const d={action:'find',mobile:F.mobile.value.replace(/\D/g,'').replace(/^91(?=\d{10}$)/,''),dob:F.dob.value};
+  if(d.mobile.length!==10||!d.dob){bn.className='banner e';bn.textContent='Enter your 10-digit mobile number and date of birth.';return}
+  $('#findChoices').hidden=true;const b=$('#findGo');b.disabled=true;b.textContent='Searching…';
   try{const r=await fetch('/api/self',{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(j.error||'Not found');history.replaceState(null,'','/?edit='+encodeURIComponent(j.token));startEdit(j.token,j.data)}
+    if(!r.ok)throw new Error(j.error||'Not found');
+    if(j.choices){$('#findChoices').hidden=false;$('#findChoices').innerHTML='<div class="hint" style="margin:12px 0 6px">More than one registration uses this mobile number. Choose yours:</div>'+j.choices.map(c=>`<button type="button" class="btn2" style="display:block;width:100%;text-align:left;margin-top:6px" data-tok="${esc(c.token)}"><b>${esc(c.name)}</b> <span class="hint">${esc(c.id)}</span></button>`).join('');return}
+    openFound(j.token)}
   catch(err){bn.className='banner e';bn.textContent=err.message}
-  b.disabled=false;b.textContent='Find my registration'};
+  finally{b.disabled=false;b.textContent='Find my registration'}};
+async function openFound(tok){history.replaceState(null,'','/?edit='+encodeURIComponent(tok));await loadEdit(tok)}
+$('#findChoices').onclick=e=>{const b=e.target.closest('[data-tok]');if(b)openFound(b.dataset.tok)};
 async function loadEdit(tok){
   try{const r=await fetch('/api/self',{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify({action:'load',token:tok})});const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(j.error||'Link not valid');startEdit(j.token,j.data)}
