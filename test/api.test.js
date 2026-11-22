@@ -1,0 +1,107 @@
+// In-process API tests (no network): node test/api.test.js
+process.env.DB_MOCK = '1'; process.env.CLOUDINARY_MOCK = '1';
+process.env.ADMIN_PASSWORD = 'test-password-123'; process.env.SESSION_SECRET = 'x'.repeat(40);
+process.env.DATA_KEY = 'a'.repeat(64);
+import assert from 'node:assert/strict';
+const imp = (p) => import(new URL('../api/' + p, import.meta.url)).then((m) => m.default);
+const { mockDb } = await import('../api/_lib/mockdb.js');
+let cookie = '', chk = '';
+async function call(path, { method = 'GET', body, query = {}, headers = {}, ip = '1.1.1.1' } = {}) {
+  const h = await imp(path);
+  const req = { method, body, query, headers: { host: 'x.test', 'x-jv': '1', cookie: [cookie, chk].filter(Boolean).join('; '), 'x-forwarded-for': ip, ...headers }, socket: {} };
+  let status = 200, out = '', hdr = {};
+  const res = { set statusCode(v) { status = v; }, get statusCode() { return status; }, setHeader(k, v) { hdr[k.toLowerCase()] = v; }, end(b) { out = b; } };
+  await h(req, res);
+  const sc = hdr['set-cookie'];
+  if (sc) { const v = sc.split(';')[0]; if (v.startsWith('jv_admin=')) cookie = v.endsWith('=') ? '' : v; if (v.startsWith('jv_chk=')) chk = v.endsWith('=') ? '' : v; }
+  return { status, data: out ? JSON.parse(out) : null, hdr };
+}
+const vD=[[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
+const vP=[[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];const vInv=[0,4,3,2,1,5,6,7,8,9];
+const aad=(b)=>{let c=0;b.split('').reverse().forEach((d,i)=>{c=vD[c][vP[(i+1)%8][+d]]});return b+vInv[c]};
+const PHOTO = 'data:image/jpeg;base64,' + Buffer.from('fakejpeg').toString('base64');
+const person = (o = {}) => ({ name: 'Test One', father: 'Dad', mobile: '9876543210', dob: '1995-01-01', aadhaar: aad('29876543210'), gender: 'Male', address: '12 Some Road', policeStation: 'Kotegate', consent: true, photo: PHOTO, ...o });
+let pass = 0; const t = async (name, fn) => { await fn(); pass++; console.log('✓', name); };
+
+// ---- legacy data (old single-exam version) to test migration
+await mockDb.collection('people').insertOne({ rid: 'old1', id: 'JV-001', name: 'OLD PERSON', aadhaar: aad('31234567890'), centre: '08001', duties: [{ sid: 's1', centre: '08001' }], issuedAt: '2026-01-01', order: 1 });
+await mockDb.collection('meta').insertOne({ _id: 'centres', value: [{ code: '08001', name: 'SCHOOL A' }] });
+await mockDb.collection('meta').insertOne({ _id: 'sessions', value: [{ sid: 's1', date: '2026-11-17', name: 'Shift 1', start: '09:00', end: '12:00' }] });
+
+await t('CSRF: POST without X-JV header is refused', async () => { const r = await call('register.js', { method: 'POST', body: person(), headers: { 'x-jv': '' } }); assert.equal(r.status, 403); });
+await t('CSRF: cross-origin POST is refused', async () => { const r = await call('register.js', { method: 'POST', body: person(), headers: { origin: 'https://evil.example' } }); assert.equal(r.status, 403); });
+await t('register validates fields', async () => { const r = await call('register.js', { method: 'POST', body: { name: 'x' } }); assert.equal(r.status, 400); assert.ok(r.data.errors.aadhaar); });
+let reg;
+await t('register works and returns edit token', async () => { reg = await call('register.js', { method: 'POST', body: person() }); assert.equal(reg.status, 200); assert.ok(reg.data.editToken); });
+await t('Aadhaar is encrypted at rest (no plain number stored)', async () => {
+  const p = (await mockDb.collection('people').find({}).toArray()).find((x) => x.id === reg.data.id);
+  assert.equal(p.aadhaar, undefined); assert.ok(p.aadhaarEnc.startsWith('v1:')); assert.ok(!JSON.stringify(p).includes(aad('29876543210'))); assert.equal(p.aadhaarLast4, aad('29876543210').slice(-4));
+});
+await t('duplicate Aadhaar blocked', async () => { const r = await call('register.js', { method: 'POST', body: person({ name: 'Other' }), ip: '2.2.2.2' }); assert.equal(r.status, 409); });
+await t('HTML/script in input is stripped', async () => { const r = await call('register.js', { method: 'POST', body: person({ name: '<script>x</script>Ram', aadhaar: aad('41234567890') }), ip: '3.3.3.3' }); assert.equal(r.status, 200);
+  const p = (await mockDb.collection('people').find({}).toArray()).find((x) => x.id === r.data.id); assert.ok(!p.name.includes('<')); });
+await t('registration rate limit (8 per 10 min per IP)', async () => { let last; for (let i = 0; i < 9; i++) last = await call('register.js', { method: 'POST', body: { name: '' }, ip: '9.9.9.9' }); assert.equal(last.status, 429); });
+await t('admin APIs need login', async () => { const r = await call('admin/data.js'); assert.equal(r.status, 401); });
+await t('wrong admin password refused + logged', async () => { const r = await call('admin/login.js', { method: 'POST', body: { password: 'nope' } }); assert.equal(r.status, 401); });
+await t('admin login sets strict HttpOnly cookie', async () => { const r = await call('admin/login.js', { method: 'POST', body: { password: 'test-password-123' } }); assert.equal(r.status, 200); assert.match(r.hdr['set-cookie'], /HttpOnly; SameSite=Strict/); });
+let data;
+await t('migration creates an exam from old data and moves duties', async () => {
+  data = await call('admin/data.js'); assert.equal(data.status, 200); assert.equal(data.data.exams.length, 1);
+  const old = data.data.recs.find((r) => r.rid === 'old1'); assert.equal(old.centre, '08001'); assert.equal(old.duties.length, 1); assert.equal(old.issuedAt, '2026-01-01'); assert.equal(old.aadhaar, aad('31234567890'));
+  const raw = (await mockDb.collection('people').find({}).toArray()).find((x) => x.rid === 'old1'); assert.equal(raw.aadhaar, undefined); assert.equal(raw.centre, undefined);
+  assert.equal(data.data.centres.length, 1); assert.equal(data.data.sessions.length, 1);
+});
+const examId = () => data.data.examId;
+await t('admin record save splits person / exam data', async () => {
+  const r0 = data.data.recs.find((r) => r.id === reg.data.id);
+  const r = await call('admin/record.js', { method: 'PUT', query: { rid: r0.rid, exam: examId() }, body: { ...r0, duties: [{ sid: 's1', centre: '08001' }], centre: '08001', status: 'reviewed' } });
+  assert.equal(r.status, 200);
+  const a = await mockDb.collection('assign').findOne({ _id: examId() + ':' + r0.rid }); assert.equal(a.duties.length, 1);
+});
+await t('new exam is separate; design copied', async () => {
+  await call('admin/meta.js', { method: 'PUT', query: { key: 'settings', exam: examId() }, body: { value: { org: 'JV', cardW: 60, regOpen: true } } });
+  const r = await call('admin/exams.js', { method: 'POST', body: { name: 'Patwari 2027', copyFrom: examId() } }); assert.equal(r.status, 200);
+  const d2 = await call('admin/data.js', { query: { exam: r.data.id } }); assert.equal(d2.data.examId, r.data.id); assert.equal(d2.data.settings.cardW, 60);
+  assert.ok(d2.data.recs.every((x) => !x.duties.length)); assert.equal((d2.data.centres || []).length, 0);
+});
+let ctok;
+await t('self-service: find + correct details; status becomes edited', async () => {
+  const f = await call('self.js', { method: 'POST', body: { action: 'find', id: reg.data.id.toLowerCase(), mobile: '9876543210', dob: '1995-01-01' } }); assert.equal(f.status, 200);
+  const s = await call('self.js', { method: 'POST', body: { action: 'save', token: f.data.token, ...person({ name: 'Test Fixed', aadhaar: '', photo: undefined }) } }); assert.equal(s.status, 200);
+  const p = (await mockDb.collection('people').find({}).toArray()).find((x) => x.id === reg.data.id); assert.equal(p.name, 'TEST FIXED'); assert.equal(p.status, 'edited'); assert.ok(p.aadhaarEnc);
+});
+await t('self-service lookup with wrong DOB fails', async () => { const f = await call('self.js', { method: 'POST', body: { action: 'find', id: reg.data.id, mobile: '9876543210', dob: '1990-01-01' }, ip: '5.5.5.5' }); assert.equal(f.status, 404); });
+await t('check-in: needs PIN; PIN login; mark present', async () => {
+  data = await call('admin/data.js', { query: { exam: examId() } });
+  const r0 = data.data.recs.find((r) => r.id === reg.data.id); ctok = r0.tokens.chk;
+  let r = await call('checkin.js', { method: 'POST', body: { action: 'lookup', t: ctok } }); assert.equal(r.status, 401);
+  await call('admin/exams.js', { method: 'PUT', body: { id: examId(), pin: '482915' } });
+  r = await call('checkin.js', { method: 'POST', body: { action: 'login', pin: '111111' }, ip: '7.7.7.7' }); assert.equal(r.status, 401);
+  r = await call('checkin.js', { method: 'POST', body: { action: 'login', pin: '482915' } }); assert.equal(r.status, 200);
+  r = await call('checkin.js', { method: 'POST', body: { action: 'lookup', t: ctok } }); assert.equal(r.status, 200); assert.equal(r.data.person.mobile, 'XXXXXX3210');
+  r = await call('checkin.js', { method: 'POST', body: { action: 'mark', t: ctok, sid: 's1' } }); assert.equal(r.data.checkins.length, 1);
+  r = await call('checkin.js', { method: 'POST', body: { action: 'summary' } }); assert.equal(r.data.rows[0].present, 1);
+});
+await t('check-in PIN brute force is locked out', async () => { let last; for (let i = 0; i < 7; i++) last = await call('checkin.js', { method: 'POST', body: { action: 'login', pin: '00000' + i }, ip: '8.8.8.8' }); assert.equal(last.status, 429); });
+await t('reset links: old check-in QR + edit link stop working', async () => {
+  const r0 = data.data.recs.find((r) => r.id === reg.data.id);
+  const r = await call('admin/record.js', { method: 'POST', query: { rid: r0.rid, exam: examId(), action: 'resetLinks' }, body: {} }); assert.equal(r.status, 200);
+  const l = await call('checkin.js', { method: 'POST', body: { action: 'lookup', t: ctok } }); assert.equal(l.status, 404);
+  const s = await call('self.js', { method: 'POST', body: { action: 'load', token: reg.data.editToken } }); assert.equal(s.status, 401);
+  assert.notEqual(r.data.record.tokens.chk, ctok);
+});
+await t('tampered token is rejected', async () => { const bad = ctok.slice(0, -2) + (ctok.endsWith('A') ? 'BB' : 'AA'); const r = await call('card.js', { method: 'POST', body: { t: bad } }); assert.equal(r.status, 404); });
+await t('digital card: publish images, open with card link', async () => {
+  data = await call('admin/data.js', { query: { exam: examId() } }); const r0 = data.data.recs.find((r) => r.id === reg.data.id);
+  const p = await call('admin/cardimg.js', { method: 'POST', query: { rid: r0.rid, exam: examId() }, body: { front: PHOTO, back: PHOTO } }); assert.equal(p.status, 200);
+  const c = await call('card.js', { method: 'POST', body: { t: r0.tokens.card } }); assert.equal(c.status, 200); assert.ok(c.data.front); assert.equal(c.data.duties[0].centre, '08001');
+});
+await t('admin can be logged out; cookie cleared', async () => { await call('admin/login.js', { method: 'DELETE' }); const r = await call('admin/data.js'); assert.equal(r.status, 401); });
+await t('audit log recorded key events', async () => { const rows = await mockDb.collection('audit').find({}).toArray(); const acts = new Set(rows.map((r) => r.action));
+  for (const a of ['register', 'login', 'login-failed', 'self-edit', 'checkin', 'checkin-login-failed', 'reset-links']) assert.ok(acts.has(a), a); });
+await t('changing DATA_KEY is detected (no silent data corruption)', async () => {
+  const util = await import('../api/_lib/util.js');
+  await mockDb.collection('meta').updateOne({ _id: 'keycheck' }, { $set: { value: 'different' } });
+  await assert.rejects(util.ensureKeyMatches(), /DATA_KEY/);
+});
+console.log(`\nAll ${pass} tests passed`);

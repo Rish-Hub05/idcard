@@ -1,114 +1,117 @@
 # ID Card Studio – online version
 
-- **`/`** is the public registration form. People enter their details, Aadhaar number and photo.
-- **`/admin`** is your dashboard, behind a password. New registrations show as **NEW**. You review them, assign exam centres, design the card and print.
+| Page | Who uses it |
+|---|---|
+| `/` | **Registration form**: people register or correct their details, with a photo quality check |
+| `/admin` | **Your dashboard**: review, assign, design, print, messages, attendance, reports |
+| `/id?t=…` | **Digital ID card**: each person's own link |
+| `/checkin` | **Exam-day check-in**: staff scan card QR codes (PIN login) |
 
-It uses **MongoDB Atlas** for data, **Cloudinary** for photos and **Vercel** for hosting. All three have free plans that are enough for this.
+It uses MongoDB Atlas (data), Cloudinary (private photos and card images) and Vercel (hosting).
 
 ---
 
-## 1. MongoDB Atlas (about 5 minutes)
-
-1. Go to https://cloud.mongodb.com and create a **free M0 cluster**.
-2. Go to **Database Access → Add new database user**. Choose username and password authentication, and copy the password.
-3. Go to **Network Access → Add IP Address → Allow access from anywhere** (`0.0.0.0/0`).
-   Vercel's servers don't have fixed IP addresses, so this is required.
-4. Go to **Database → Connect → Drivers** and copy the connection string. It looks like this:
-   `mongodb+srv://USER:<password>@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority`
-   Replace `<password>` with the real password.
-
-You don't need to create collections. The app creates `people` and `meta` in the database named by `MONGODB_DB` (default `idcard`).
-
-## 2. Cloudinary (about 2 minutes)
-
-1. Go to https://cloudinary.com and sign up or log in.
-2. In **Dashboard → API Keys**, copy the **API environment variable**. It looks like this:
-   `CLOUDINARY_URL=cloudinary://123456789:abcDEF@your-cloud-name`
-
-Photos are saved in the `idcard/registrations` and `idcard/people` folders. They are cropped to 720 × 900 px around the face.
-
-## 3. Run it on your computer first (optional)
-
-Install Node.js 18 or newer, then:
-
-```bash
-npm install
-copy .env.example .env      # Windows   (macOS/Linux: cp .env.example .env)
-# open .env and fill in the values
-npm run dev
-```
-
-Open http://localhost:3000 for the form and http://localhost:3000/admin for the dashboard.
-
-To try it **without any accounts**, using fake in-memory storage (data is lost on restart):
-
-```bash
-npm run dev:demo           # admin password: demo1234
-```
-
-On Windows, if `dev:demo` fails, use PowerShell:
-`$env:DB_MOCK=1; $env:CLOUDINARY_MOCK=1; $env:ADMIN_PASSWORD="demo1234"; $env:SESSION_SECRET="local-demo-secret-0123456789"; node dev-server.js`
-
-## 4. Deploy to Vercel
-
-1. Push this folder to a **GitHub** repository. `.env` is ignored, so your secrets stay out of Git.
-2. On https://vercel.com, go to **Add New → Project** and import the repository.
-   - **Framework preset:** Other. Leave the build command empty. The output directory comes from `vercel.json`.
-3. Under **Environment Variables**, add:
+## Environment variables (Vercel → Settings → Environment Variables)
 
 | Name | Value |
 |---|---|
-| `MONGODB_URI` | your Atlas connection string |
+| `MONGODB_URI` | Atlas connection string |
 | `MONGODB_DB` | `idcard` |
-| `CLOUDINARY_URL` | your Cloudinary URL |
-| `ADMIN_PASSWORD` | a long password for the dashboard |
-| `SESSION_SECRET` | any random text of 32+ characters |
+| `CLOUDINARY_URL` | `cloudinary://KEY:SECRET@CLOUD` |
+| `CLOUDINARY_FOLDER` | `idcard` |
+| `ADMIN_PASSWORD` | long dashboard password (14+ characters recommended) |
+| `SESSION_SECRET` | random text, 32+ characters |
+| `DATA_KEY` | 64 hex characters, used to encrypt Aadhaar numbers. **Set it once and never change it.** If it is lost, stored Aadhaar numbers can't be read. Keep a copy in a password manager. |
 
-4. Click **Deploy**. Your site will be at `https://<project>.vercel.app`.
-   - Registration link: `https://<project>.vercel.app/`
-   - Dashboard: `https://<project>.vercel.app/admin`
+After adding or changing a variable, go to **Deployments → ⋯ → Redeploy**.
 
-If you change environment variables later, go to **Deployments → ⋯ → Redeploy**.
+## Deploying an update
 
-## Using it
-
-1. Open **/admin** and log in.
-2. Click **🔗 Registration link** to copy it, share it on WhatsApp, or show the QR code. In the same window you can open or close registration, change the form heading, and add a message.
-3. New registrations appear on the **Videographers** tab marked **NEW**, with a count on the tab. Click **⟳ Refresh** or wait about 45 seconds.
-4. **Exam centres** tab: add centres or import an Excel list. **🗑 Remove all centres** clears them for the next exam.
-5. Assign a centre per person, or several at once with *Assign selected to*. Assigning a centre or saving an edit marks the person as reviewed.
-6. **Card design** controls size, cards per sheet, text sizes and labels. Design changes are saved to the database.
-7. **Print cards**: pick centres or people, then print or save as PDF.
-
-## People correcting their own details
-
-- **Two ways in:**
-  - After registering, people see an **edit link**, which they can copy or send to their own WhatsApp.
-  - They can also use **"Already registered? Correct your details"** on the form, with their registration number (e.g. JV-R012), mobile number and date of birth.
-- **What they can change:** any field, including the photo. They type their Aadhaar number again only if it was wrong.
-- **In your dashboard:** corrected registrations are marked **EDITED**, and the person's changes are never overwritten by an older dashboard copy.
-- **When it stops:** editing stops once their card is marked printed. You can turn self-editing off in **🔗 Registration link**.
-
-## Privacy notes
-
-- **Aadhaar check:** numbers must pass the official Verhoeff checksum. The same Aadhaar can't register twice.
-- **Aadhaar on cards:** the number is masked (XXXX XXXX 1234) unless you turn that off in Card design → Front side details.
-- **Admin access:** only someone with `ADMIN_PASSWORD` can see the data. The login cookie is signed and HTTP-only, and lasts 7 days.
-- **What's public:** the dashboard page contains no personal data. All data comes from `/api/admin/*`, which requires login.
-- **After the exam:** delete people you no longer need (⋯ → Delete all). Deleting a person also deletes their photo from Cloudinary.
-
-## Files
-
+```powershell
+cd "D:\ID Card Studio\web-app"
+git add .
+git commit -m "update"
+git push
 ```
-public/index.html          registration form
-public/admin/index.html    dashboard (card designer + printing)
-api/config.js              public form settings
-api/register.js            receives registrations, uploads photo
-api/self.js                lets a person find and correct their registration
-api/admin/login.js         login / logout
-api/admin/data.js          load everything for the dashboard
-api/admin/record.js        save / delete one person
-api/admin/meta.js          save design settings and centre list
-api/_lib/                  database, Cloudinary, auth, validation helpers
-dev-server.js              local test server
+
+Vercel deploys automatically. The first time you open `/admin` after this update, existing data is upgraded automatically:
+
+- Aadhaar numbers are encrypted.
+- Your current centres, shifts and duties become **Exam 1**.
+
+## Features
+
+- **Exams (⚙ Exams):** each exam has its own centres, shifts, duties, card design, digital cards and attendance. Registered people are shared by all exams. You can create, rename, archive or delete exams, and set the check-in PIN per exam.
+- **Review:**
+  - New and edited registrations are marked NEW or EDITED.
+  - In **Edit**, choose **Approve** or **Reject**. Reject asks for a reason, which the person sees on their correction link.
+  - Rejected people are never printed or auto-assigned.
+- **Duplicate flags (Needs checking):** same mobile, same Aadhaar, same name and father, or a photo that looks the same.
+- **Photo quality check** on the form: warns about dark, washed-out, blurry or low-contrast photos, and no face or several faces where the browser supports face detection.
+- **⚡ Auto-assign** (Centres & shifts tab):
+  - Each centre has a "videographers needed per shift" number.
+  - It fills empty places fairly (fewest duties first) and keeps a person at one centre per day.
+  - You see a preview before anything changes.
+- **📊 Overview:** counts, duty coverage per centre and shift, registrations per day, and live attendance.
+- **📱 Digital cards:** Print cards → More options → *Publish digital cards* stores each selected person's card privately. They open it with their `/id?t=…` link. Publish again after you change someone's duty or the design.
+- **💬 Messages:**
+  - Editable duty and reminder templates with `{name} {id} {exam} {duties} {centre} {org} {card_link} {edit_link}`.
+  - The WhatsApp button opens the chat with the message ready to send.
+  - *Send next* goes through people one by one, and "sent" is recorded.
+- **✅ Attendance:**
+  - Set a staff PIN and share `/checkin`.
+  - Staff log in with the PIN, then scan the card QR with the in-page scanner (Chrome on Android) or the phone's camera app, and tap **Mark present**.
+  - The dashboard updates every 30 seconds, and you can also mark people present yourself.
+  - Card QR codes contain the check-in link when Card design → Back side → *QR code contains* is set to "Check-in link". Print cards after setting the PIN.
+- **📄 Reports (PDF):**
+  - duty sheet per centre and shift, with photos and signature columns
+  - attendance register, with check-in times
+  - covering letter on your letterhead with the full list
+  - Hindi text is supported.
+- **🛡 Log:** last 300 security-relevant events (logins, failed logins, registrations, approvals, deletions, check-ins, link resets).
+
+## Security
+
+- **Aadhaar numbers:**
+  - Stored encrypted with AES-256-GCM (`DATA_KEY`).
+  - Duplicate checks use a keyed fingerprint (HMAC), so plain numbers are never stored.
+  - The app refuses to run if `DATA_KEY` changes, instead of silently corrupting data.
+  - Cards show the number masked by default.
+- **Private images:** photos and card images are uploaded to Cloudinary as `authenticated` and shown only through signed URLs. Photos uploaded before this update stay at their old public URLs until replaced.
+- **Admin login:**
+  - Signed, HttpOnly, Secure, `SameSite=Strict` cookie that expires after 12 hours.
+  - The password is compared in constant time.
+  - Lockout after 8 wrong attempts per IP per 15 minutes, and 60 per hour from all IPs together.
+- **Forged requests:** every state-changing request must carry the app's own header and come from the same origin.
+- **Rate limits** are stored in MongoDB (with automatic expiry), so they work across Vercel instances. They cover registration, the correction lookup, card links, the check-in PIN and check-in calls.
+- **Personal links** (correction, digital card, check-in QR):
+  - HMAC-signed and tied to the person and exam.
+  - **🔄 Reset links** in Edit makes old links and printed QR codes stop working.
+  - Edits stop once the card is printed.
+- **Check-in staff:**
+  - They need the exam's PIN, which is hashed with scrypt and must be unique per exam.
+  - They see only the masked mobile number, never Aadhaar.
+- **Headers:**
+  - Content-Security-Policy and HSTS.
+  - X-Frame-Options DENY and nosniff.
+  - Referrer-Policy no-referrer, so tokens in links don't leak.
+  - Permissions-Policy (camera only for this site).
+  - `noindex` on the admin, card and check-in pages.
+- **Input checks:**
+  - Every field is length-limited and stripped of control characters and `< >`.
+  - Aadhaar is checked with the Verhoeff checksum, mobile and date of birth are validated, and photos must be JPG, PNG or WEBP under 4 MB.
+- **Errors:** messages never reveal internal details.
+
+**Recommended in Atlas:**
+- Use a database user with *readWrite* on the `idcard` database only.
+- Turn on backups.
+
+**Keep private:** `.env`, the Atlas credentials file and the Cloudinary URL. Never commit them; `.gitignore` already excludes `.env`.
+
+## Local testing
+
+```bash
+npm install
+npm test            # 24 automated security & API tests (no accounts needed)
+npm run dev:demo    # full app at http://localhost:3000 with in-memory data, admin password demo1234
 ```

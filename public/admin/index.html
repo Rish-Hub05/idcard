@@ -19,8 +19,8 @@ body{margin:0;font-family:Inter,'Noto Sans Devanagari',system-ui,sans-serif;back
 header{display:flex;align-items:center;gap:16px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
 header h1{font-size:17px;margin:0;font-weight:700}
 header .sub{color:var(--mute);font-size:12px}
-nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
-nav button{border:0;background:transparent;color:var(--mute);padding:8px 14px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+nav{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
+nav button{border:0;background:transparent;color:var(--mute);padding:8px 10px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
 nav button.on{background:var(--brand-soft);color:var(--brand)}
 nav .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--line);font-size:11px;margin-right:6px}
 nav button.on .n{background:var(--brand);color:#fff}
@@ -126,11 +126,12 @@ td.ph .noph{border:1.5px dashed var(--line);display:grid;place-items:center;font
 .tsrow{display:grid;grid-template-columns:120px 1fr 48px;gap:10px;align-items:center;margin:6px 0;font-size:13px}
 .tsrow b{text-align:right;font-size:12px}
 .pill.new{background:#2563eb;color:#fff}
+.pill.bad{background:color-mix(in srgb,var(--danger) 15%,transparent);color:var(--danger)}
 tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
 .login{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
 .login.on{display:flex}.login .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px;width:100%;max-width:380px}
 .login h2{margin:0 0 6px}.login input{font-size:16px;padding:12px}
-.api-only{display:none}body.api .api-only{display:inline-flex}body.api .local-only{display:none!important}
+.api-only{display:none}body.api .api-only{display:inline-flex}.api-flex{display:none!important}body.api .api-flex{display:block!important}body.api .local-only{display:none!important}
 .newbadge{background:#2563eb;color:#fff;border-radius:20px;font-size:11px;padding:1px 7px;margin-left:4px}
 .linkbox{display:flex;gap:8px}.linkbox input{flex:1;font-size:14px}
 .sestbl{width:100%;border-collapse:collapse}.sestbl td,.sestbl th{padding:7px 8px;border-bottom:1px solid var(--line);font-size:13px}
@@ -148,14 +149,20 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
     <h1>ID Card Dashboard</h1>
     <div class="sub" id="hdrSub">J.V. Enterprises · Exam 17/11/2026</div>
   </div>
+  <span class="api-only examPick" style="align-items:center;gap:6px">Exam: <select id="examSel" style="width:auto;max-width:220px;padding:5px 8px"></select><button class="btn sm" id="examMgr" title="Manage exams">⚙ Exams</button></span>
   <span id="storeBadge" class="store">Connecting…</span>
   <button class="btn sm api-only" id="btnShare">🔗 Registration link</button>
   <button class="btn sm api-only" id="btnRefresh" title="Check for new registrations">⟳ Refresh</button>
+  <button class="btn sm api-only" id="btnAudit" title="Activity log">🛡 Log</button>
   <button class="btn sm api-only" id="btnLogout">Log out</button><span id="saveNote" class="small" style="color:var(--ok);font-weight:600;opacity:0;transition:opacity .3s"></span>
   <nav>
+    <button data-v="overview">📊 Overview</button>
     <button data-v="quick" class="on">🖨 Print cards</button>
     <button data-v="records">👥 Videographers<span class="newbadge" id="navNew" hidden></span></button>
     <button data-v="centres">🏫 Centres &amp; shifts</button>
+    <button data-v="messages">💬 Messages</button>
+    <button data-v="attendance" class="api-only">✅ Attendance</button>
+    <button data-v="reports">📄 Reports</button>
     <button data-v="design">🎨 Card design</button>
   </nav>
 </header>
@@ -202,6 +209,7 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
     <div class="grow muted small">Each card shows the videographer's exam centre. Change assignments on the Videographers tab (dropdown per person).</div>
     <button class="btn" id="btnCentreImport">⬆ Import centre list</button>
     <button class="btn" id="btnCentreAdd">＋ Add centre</button>
+    <button class="btn pri" id="btnAuto">⚡ Auto-assign</button>
     <button class="btn danger" id="btnCentreClear">🗑 Remove all centres</button>
   </div>
   <div class="cgrid" id="centreGrid"></div>
@@ -308,7 +316,8 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
 
       <details><summary>↩️ Back side</summary>
         <label class="f"><input type="checkbox" data-s="back"> Print a back side</label>
-        <label class="f"><input type="checkbox" data-s="showQR"> QR code on back (name, mobile, centre)</label>
+        <label class="f"><input type="checkbox" data-s="showQR"> QR code on back</label>
+        <div class="api-only" style="display:none"></div><label class="f api-flex">QR code contains <select data-s="qrMode" style="width:auto"><option value="checkin">Check-in link (for attendance scanning)</option><option value="info">Name, mobile &amp; duties as text</option></select></label>
         <label class="f">Instructions</label><textarea data-s="terms" style="min-height:110px"></textarea>
         <label class="f">Contact line (bottom)</label><input type="text" data-s="contact">
         <label class="f">Signatory text</label><input type="text" data-s="signatory">
@@ -384,17 +393,84 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
         </div>
         <div class="row" style="margin-top:10px">
           <button class="btn" id="btnZIP">⬇ Card images (ZIP)</button>
+          <button class="btn api-only" id="btnPublish">📱 Publish digital cards</button>
           <button class="btn" id="btnList">⬇ Centre-wise list (Excel)</button>
         </div>
       </details>
     </div>
   </div>
 </section>
+<!-- ================= OVERVIEW ================= -->
+<section id="v-overview" class="view">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Overview</h2><span class="small muted" id="ovUpdated"></span></div>
+  <div class="ovtiles" id="ovTiles"></div>
+  <div class="ovgrid">
+    <div class="card"><b>Duty coverage</b> <span class="small muted">filled / needed per centre and shift</span><div id="ovCover" style="overflow:auto;margin-top:10px"></div></div>
+    <div class="card"><b>Registrations per day</b> <span class="small muted">last 14 days</span><div id="ovRegs" class="bars"></div>
+      <div class="api-only" style="display:block;margin-top:18px" id="ovAttWrap"><b>Attendance</b><div id="ovAtt" style="margin-top:8px"></div></div></div>
+  </div>
+</section>
+
+<!-- ================= MESSAGES ================= -->
+<section id="v-messages" class="view">
+  <div class="grid2">
+    <div class="card">
+      <b style="font-size:15px">Message template</b>
+      <div class="seg" style="margin:10px 0"><label><input type="radio" name="mt" value="duty" checked> Duty details</label><label><input type="radio" name="mt" value="reminder"> Day-before reminder</label></div>
+      <textarea id="msgTpl" style="min-height:220px;font-size:13px"></textarea>
+      <div class="small muted" style="margin-top:6px">Placeholders: <code>{name}</code> <code>{id}</code> <code>{exam}</code> <code>{duties}</code> <code>{centre}</code> <code>{org}</code> <code class="api-only">{card_link}</code> <code class="api-only">{edit_link}</code></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" id="msgReset">Reset template</button></div>
+      <div class="help" style="margin-top:14px">WhatsApp opens with the message ready – you press <b>Send</b>. This uses free WhatsApp links, so each message is sent by you, one tap per person.</div>
+    </div>
+    <div>
+      <div class="toolbar">
+        <select id="msgSes" style="width:auto"></select>
+        <select id="msgShow" style="width:auto"><option value="unsent">Not sent yet</option><option value="all">Everyone with a duty</option><option value="sel">Selected people</option></select>
+        <button class="btn pri" id="msgNext">▶ Send next</button>
+        <span class="small muted" id="msgCount"></span>
+      </div>
+      <div id="msgList"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ATTENDANCE ================= -->
+<section id="v-attendance" class="view">
+  <div class="card" style="margin-bottom:14px">
+    <div class="row" style="justify-content:space-between">
+      <div><b style="font-size:15px">Check-in for exam day</b><div class="small muted" id="chkSetup"></div></div>
+      <div class="row"><button class="btn" id="chkPinBtn">🔑 Set staff PIN</button><button class="btn" id="chkLinkBtn">📲 Staff check-in link</button></div>
+    </div>
+  </div>
+  <div class="toolbar"><select id="attSes" style="width:auto"></select><select id="attShow" style="width:auto"><option value="all">Everyone</option><option value="absent">Not arrived</option><option value="present">Arrived</option></select><button class="btn" id="attRefresh">⟳ Refresh</button><span class="small muted" id="attSum"></span></div>
+  <div class="cgrid" id="attGrid"></div>
+</section>
+
+<!-- ================= REPORTS ================= -->
+<section id="v-reports" class="view">
+  <div class="cgrid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">
+    <div class="card"><b style="font-size:15px">🏫 Centre duty sheets</b>
+      <p class="small muted">One sheet per centre and shift with photo, ID, name, father's name, mobile and signature columns. Send to each centre in-charge.</p>
+      <label class="f">Shift</label><select id="repSes1"></select>
+      <label class="f"><input type="checkbox" id="repPhotos" checked> Include photos</label>
+      <button class="btn pri" id="repDuty" style="margin-top:10px">⬇ Download PDF</button></div>
+    <div class="card"><b style="font-size:15px">📋 Attendance register</b>
+      <p class="small muted">All centres for a shift with Present / Absent. If QR check-in was used, arrivals and times are filled in.</p>
+      <label class="f">Shift</label><select id="repSes2"></select>
+      <button class="btn pri" id="repAtt" style="margin-top:10px">⬇ Download PDF</button></div>
+    <div class="card"><b style="font-size:15px">✉️ Letter to the authority</b>
+      <p class="small muted">Covering letter on your letterhead with the full list (name, father, mobile, address, police station, duty) – like the one you send to the ADC.</p>
+      <button class="btn pri" id="repLetter" style="margin-top:6px">✏️ Prepare letter…</button></div>
+  </div>
+  <div class="progress" id="repProg"><div></div></div>
+</section>
+
 </main>
 
 <!-- Edit modal -->
 <div class="modal" id="editModal"><div class="box">
   <div class="row" style="justify-content:space-between"><h3 style="margin:0" id="editTitle">Edit person</h3><button class="btn sm" data-close>✕</button></div>
+  <div id="editTools"></div>
   <div class="row" style="margin-top:12px;align-items:flex-start">
     <div style="text-align:center">
       <img id="editPhoto" style="width:110px;height:136px;object-fit:cover;border-radius:8px;border:1.5px dashed var(--line);display:block">
@@ -461,7 +537,7 @@ const DEFAULTS={org:'J.V. ENTERPRISES',subtitle:'Binani Ka Chowk, Bikaner',tagli
  cardW:54,cardH:85.6,radius:0,paper:'A4',paperOrient:'p',paperW:210,paperH:297,layoutMode:'auto',cols:3,rows:3,gap:4,margin:8,photoScale:1,font:'Inter',
  ts:{org:1,title:1,exam:1,name:1,details:1,centre:1,duties:1,footer:1,back:1},
  labels:{father:"Father's Name",mobile:'Mobile',policeStation:'Police Station',id:'ID No.',designation:'Designation',blood:'Blood Group',dob:'Date of Birth',email:'Email',aadhaar:'Aadhaar No.',pan:'PAN No.',voterId:'Voter ID',dl:'Driving Licence',gender:'Gender',age:'Age',centreTag:'EXAM CENTRE',multiTag:'EXAM DUTIES',photo:'Affix recent passport size photo',idText:'ID:',address:'Address',incharge:'Centre in-charge',instr:'Instructions'},
- color:'#7a1f1f',accent:'#f2b705',front:['father','mobile','policeStation'],showCentre:true,maskAadhaar:true,cardMode:'person',showDuties:true,dutyTime:true,dutyDateFmt:'dmy',savedDesigns:[],activeDesign:'',showQR:true,idPrefix:'JV-',back:true,
+ color:'#7a1f1f',accent:'#f2b705',front:['father','mobile','policeStation'],showCentre:true,maskAadhaar:true,qrMode:'checkin',defaultNeed:2,cardMode:'person',showDuties:true,dutyTime:true,dutyDateFmt:'dmy',savedDesigns:[],activeDesign:'',showQR:true,idPrefix:'JV-',back:true,
  terms:'Valid only for the exam on 17/11/2026 at the centre printed on the front.\nCarry a government photo ID along with this card.\nFollow the instructions of the Centre Superintendent at all times.\nThis card is not transferable.',
  contact:'J.V. Enterprises, Binani Ka Chowk, Bikaner · Mob: 9214405751',signatory:'For J.V. Enterprises',logo:null,signature:null};
 const DPI=300; const PX=mm=>Math.round(mm/25.4*DPI);
@@ -477,6 +553,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function toast(m,ms=2600){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),ms)}
 const centreOf=code=>centres.find(c=>c.code===code);
+const needOf=c=>Math.max(0,parseInt(c&&c.need)||S.defaultNeed||2);
 /* ---- dates & shifts ---- */
 let sessions=[];let activeSid='';let qSid='';
 const sessionOf=sid=>sessions.find(x=>x.sid===sid);
@@ -536,18 +613,20 @@ async function cloudStore(){
     saveCentres:c=>cenDoc.set({list:JSON.parse(JSON.stringify(c))}),saveSessions:c=>sesDoc.set({list:JSON.parse(JSON.stringify(c))})};
 }
 const API=!!window.API_MODE;
-async function apiFetch(url,opt={}){const r=await fetch(url,{credentials:'same-origin',...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
+let examId='';let examsList=[];
+const ex=()=>'&exam='+encodeURIComponent(examId);
+async function apiFetch(url,opt={}){const r=await fetch(url,{credentials:'same-origin',...opt,headers:{'Content-Type':'application/json','X-JV':'1',...(opt.headers||{})}});
   if(r.status===401){showLogin();throw new Error('Not logged in')}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('Server error '+r.status));return d}
 function apiStore(){return {kind:'api',
-  load:async()=>{const d=await apiFetch('/api/admin/data');return {recs:d.recs||[],settings:d.settings,centres:d.centres,sessions:d.sessions}},
-  saveRec:async r=>{const d=await apiFetch('/api/admin/record?rid='+encodeURIComponent(r.rid),{method:'PUT',body:JSON.stringify(r)});if(d.record){Object.assign(r,d.record);renderAll();toast(`${r.name} had corrected their details – kept their changes`)}else if(d.photo!==undefined&&r.photo!==d.photo){r.photo=d.photo;renderTable()}},
+  load:async()=>{const want=examId||(()=>{try{return localStorage.getItem('jv-exam')||''}catch(e){return ''}})();const d=await apiFetch('/api/admin/data?exam='+encodeURIComponent(want));examId=d.examId||'';examsList=d.exams||[];try{localStorage.setItem('jv-exam',examId)}catch(e){}return {recs:d.recs||[],settings:d.settings,centres:d.centres,sessions:d.sessions}},
+  saveRec:async r=>{const d=await apiFetch('/api/admin/record?rid='+encodeURIComponent(r.rid)+ex(),{method:'PUT',body:JSON.stringify(r)});if(d.record){Object.assign(r,d.record);renderAll();toast(`${r.name} had corrected their details – kept their changes`)}else if(d.photo!==undefined&&r.photo!==d.photo){r.photo=d.photo;renderTable()}},
   delRec:rid=>apiFetch('/api/admin/record?rid='+encodeURIComponent(rid),{method:'DELETE'}),
-  saveSettings:v=>apiFetch('/api/admin/meta?key=settings',{method:'PUT',body:JSON.stringify({value:v})}),
-  saveCentres:c=>apiFetch('/api/admin/meta?key=centres',{method:'PUT',body:JSON.stringify({list:c})}),
-  saveSessions:c=>apiFetch('/api/admin/meta?key=sessions',{method:'PUT',body:JSON.stringify({list:c})})}}
+  saveSettings:v=>apiFetch('/api/admin/meta?key=settings'+ex(),{method:'PUT',body:JSON.stringify({value:v})}),
+  saveCentres:c=>apiFetch('/api/admin/meta?key=centres'+ex(),{method:'PUT',body:JSON.stringify({list:c})}),
+  saveSessions:c=>apiFetch('/api/admin/meta?key=sessions'+ex(),{method:'PUT',body:JSON.stringify({list:c})})}}
 function showLogin(){$('#login').classList.add('on');setTimeout(()=>$('#loginPw').focus(),50)}
 $('#loginForm').onsubmit=async e=>{e.preventDefault();$('#loginErr').textContent='';
-  try{const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('#loginPw').value})});const d=await r.json().catch(()=>({}));
+  try{const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify({password:$('#loginPw').value})});const d=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(d.error||'Login failed');location.reload()}catch(err){$('#loginErr').textContent=err.message}};
 async function initStore(){
   let s=null;let data=null;
@@ -586,7 +665,7 @@ async function refreshFromServer(quiet){
     if(fresh.length||edited){renderAll();toast([fresh.length?`${fresh.length} new registration${fresh.length>1?'s':''}`:'',edited?`${edited} corrected by the person`:''].filter(Boolean).join(' · '))}
     else if(!quiet)toast('No new registrations or changes')}catch(e){if(!quiet)toast(e.message)}}
 $('#btnRefresh').onclick=()=>refreshFromServer(false);
-$('#btnLogout').onclick=async()=>{await fetch('/api/admin/login',{method:'DELETE'});location.reload()};
+$('#btnLogout').onclick=async()=>{await fetch('/api/admin/login',{method:'DELETE',headers:{'X-JV':'1'}});location.reload()};
 $('#btnShare').onclick=()=>{
   const url=location.origin+'/';
   showMsg(`<h3 style="margin-top:0">🔗 Registration link</h3>
@@ -655,7 +734,8 @@ const cleanMobile=v=>{const s=String(v??'').trim();const d=s.replace(/\D/g,'');i
 function mobileIssues(){const m=new Map();records.forEach(r=>{const d=String(r.mobile||'').replace(/\D/g,'');if(d){if(!m.has(d))m.set(d,[]);m.get(d).push(r)}});
   const issues=new Map();records.forEach(r=>{const d=String(r.mobile||'').replace(/\D/g,'');
     if(!d)issues.set(r.rid,'No mobile');else if(d.length!==10)issues.set(r.rid,'Mobile has '+d.length+' digits');
-    else if(m.get(d).length>1)issues.set(r.rid,'Same mobile as '+m.get(d).filter(o=>o!==r).map(o=>o.name).join(', '))});return issues}
+    else if(m.get(d).length>1)issues.set(r.rid,'Same mobile as '+m.get(d).filter(o=>o!==r).map(o=>o.name).join(', '))});
+  if(typeof extraIssues==='function')extraIssues(issues);return issues}
 function matchCentre(v){const s=String(v||'').trim();if(!s)return '';const n=norm(s);
   const c=centres.find(c=>norm(c.code)===n||norm(c.code)===n.padStart(5,'0'))||centres.find(c=>norm(c.name)===n)||centres.find(c=>n.length>6&&(norm(c.name).includes(n)||n.includes(norm(c.name))));
   return c?c.code:s}
@@ -663,7 +743,7 @@ function centreOptions(sel,blank='— No centre —'){return `<option value="">$
 
 /* ================= render: records ================= */
 function renderFilter(){const f=$('#filter'),cur=f.value||'all';
-  f.innerHTML=`<option value="all">All videographers</option>${records.some(isNew)?`<option value="new">🆕 New &amp; edited (${records.filter(isNew).length})</option>`:''}<option value="sel">Selected only</option><option value="assigned">${sessions.length?'With a duty':'With a centre'}</option><option value="unassigned">${sessions.length?'No duty':'No centre'}</option><option value="pending">Card not issued</option><option value="issued">Card issued</option><option value="check">Needs checking</option>`+
+  f.innerHTML=`<option value="all">All videographers</option>${records.some(isNew)?`<option value="new">🆕 New &amp; edited (${records.filter(isNew).length})</option>`:''}<option value="sel">Selected only</option><option value="assigned">${sessions.length?'With a duty':'With a centre'}</option><option value="unassigned">${sessions.length?'No duty':'No centre'}</option><option value="pending">Card not issued</option><option value="issued">Card issued</option><option value="check">Needs checking</option><option value="rejected">Rejected</option>`+
    centres.map(c=>`<option value="c:${esc(c.code)}">Centre ${esc(c.code)}</option>`).join('');f.value=cur;if(!f.value)f.value='all';
   $('#bulkCentre').innerHTML='<option value="__">Choose centre…</option>'+centreOptions('','— Remove centre —');
   const ap=$('.sesPick');ap.hidden=!sessions.length;if(sessions.length){if(activeSid&&!sessionOf(activeSid))activeSid=sessions[0].sid;
@@ -676,6 +756,7 @@ function visible(){
   return records.filter(r=>{
     if(f==='sel'&&!selected.has(r.rid))return false;
     if(f==='new'&&!isNew(r))return false;
+    if(f==='rejected'&&r.status!=='rejected')return false;
     if(f==='assigned'&&!hasDuty(r))return false;
     if(f==='unassigned'&&hasDuty(r))return false;
     if(f==='pending'&&r.issuedAt)return false;
@@ -704,7 +785,7 @@ function renderTable(){
   for(const r of v){const s=selected.has(r.rid);const iss=issuesCache.get(r.rid);
     h+=`<tr class="${s?'sel':''} ${isNew(r)?'newrow':''}" data-rid="${r.rid}"><td><input type="checkbox" class="rchk" ${s?'checked':''}></td>
     <td class="ph">${r.photo?`<img src="${esc(thumb(r.photo))}" data-ph title="Change photo" loading="lazy">`:`<div class="noph" data-ph title="Add photo (optional)">+</div>`}</td>
-    <td class="small">${esc(r.id)}</td><td><b>${esc(r.name)}</b>${r.status==='new'?' <span class="pill new">NEW</span>':r.status==='edited'?' <span class="pill warn" title="The person corrected their details">EDITED</span>':''}</td><td>${esc(r.father)}</td>
+    <td class="small">${esc(r.id)}</td><td><b>${esc(r.name)}</b>${r.status==='new'?' <span class="pill new">NEW</span>':r.status==='edited'?' <span class="pill warn" title="The person corrected their details">EDITED</span>':r.status==='rejected'?` <span class="pill bad" title="${esc(r.rejectReason||'')}">REJECTED</span>`:''}</td><td>${esc(r.father)}</td>
     <td>${esc(r.mobile)}${iss?` <span class="pill warn" title="${esc(iss)}">check</span>`:''}</td><td class="small">${esc(r.policeStation)}</td>
     <td>${sessions.length&&!activeSid?dutyChips(r):`<select class="rcen">${centreOptions(dutyAt(r,activeSid))}</select>`}${sessions.length&&activeSid&&dutiesOf(r).length?`<div class="small muted" style="margin-top:3px">${dutiesOf(r).length} dut${dutiesOf(r).length>1?'ies':'y'} total</div>`:''}</td>
     <td>${r.issuedAt?`<span class="pill ok">Issued ${esc(fmtDate(r.issuedAt))}</span>`:'<span class="pill no">Pending</span>'}</td>
@@ -825,6 +906,7 @@ function openEdit(r,isNew=false){
   $('#editExtra').value=Object.entries(r.extra||{}).map(([k,v])=>`${k}: ${v}`).join('\n');
   $('#editPhoto').src=r.photo?thumb(r.photo).replace('w_120,h_150','w_300,h_375'):BLANK;
   $('#editDelete').style.display=isNew?'none':'';
+  if(typeof onOpenEdit==='function')onOpenEdit(r,isNew);
   $('#editModal').classList.add('on');
 }
 $('#btnAdd').onclick=()=>openEdit({rid:uid(),id:nextId(),designation:'Videographer',extra:{},photo:null,issuedAt:null,order:Math.max(0,...records.map(r=>r.order||0))+1},true);
@@ -837,7 +919,7 @@ $('#editSave').onclick=()=>{
   r.photo=editPhotoData||null;
   if(!r.name){toast('Name is required');return}
   if(!r.id)r.id=nextId();
-  markReviewed(r);if(editingNew){records.push(r);selected.add(r.rid)}
+  if(r.status!=='rejected')markReviewed(r);if(editingNew){records.push(r);selected.add(r.rid)}
   saveRec(r);closeModals();renderAll();toast('Saved');
 };
 $('#editDelete').onclick=()=>{const r=editing;showMsg(`<h3 style="margin-top:0">Delete ${esc(r.name)}?</h3><p>This removes the record and photo.</p>`,[['Delete',()=>{records=records.filter(x=>x!==r);selected.delete(r.rid);delRec(r.rid);closeModals();renderAll()},'danger'],['Cancel']])};
@@ -886,7 +968,7 @@ $('#sesClear').onclick=()=>{if(!sessions.length)return;showMsg(`<h3 style="margi
   [['Remove all',()=>{sessions=[];activeSid='';qSid='';records.forEach(r=>{if(r.duties&&r.duties.length||r.centre){r.duties=[];r.centre='';saveRec(r)}});saveSessions();renderAll()},'danger'],['Cancel']])};
 $('#sesList').addEventListener('change',e=>{const k=e.target.dataset.sf;if(!k)return;const se=sessionOf(e.target.closest('tr').dataset.sid);se[k]=e.target.value;sortSessions();saveSessions();renderAll()});
 $('#sesList').addEventListener('click',e=>{const tr=e.target.closest('tr[data-sid]');if(!tr)return;const se=sessionOf(tr.dataset.sid);
-  if(e.target.closest('[data-sassign]')){activeSid=se.sid;$('nav button[data-v=records]').click();return}
+  if(e.target.closest('[data-sassign]')){activeSid=se.sid;showView('records');return}
   if(e.target.closest('[data-sdel]')){const n=records.filter(r=>(r.duties||[]).some(d=>d.sid===se.sid)).length;
     showMsg(`<h3 style="margin-top:0">Delete ${esc(sesLabel(se,{time:true}))}?</h3><p class="small muted">${n} duties in this shift are removed.</p>`,[['Delete',()=>{sessions=sessions.filter(x=>x!==se);
       records.forEach(r=>{if((r.duties||[]).some(d=>d.sid===se.sid)){r.duties=r.duties.filter(d=>d.sid!==se.sid);const ds=dutiesOf(r);r.centre=ds[0]?ds[0].centre:'';saveRec(r)}});
@@ -899,7 +981,7 @@ function renderCentres(){
       :(ppl.length?`<ul class="small">${ppl.map(p=>`<li>${esc(p.name)} <span class="muted">${esc(p.mobile||'')}</span></li>`).join('')}</ul>`:'');
     return `<div class="cbox"><div class="row" style="justify-content:space-between"><span class="code">${esc(c.code)}</span><span class="pill ${ppl.length?'ok':'no'}">${ppl.length} ${sessions.length?'people':'assigned'}</span></div>
     <div style="font-weight:700;margin-top:4px">${esc(c.name)}</div><div class="small muted">${esc(c.address||'')}</div>
-    <div class="small" style="margin-top:6px">In-charge: ${esc(c.incharge||'—')} ${c.mobile?'· '+esc(c.mobile):''}${c.rooms?` · ${c.rooms} rooms`:''}</div>
+    <div class="small" style="margin-top:6px">In-charge: ${esc(c.incharge||'—')} ${c.mobile?'· '+esc(c.mobile):''}${c.rooms?` · ${c.rooms} rooms`:''} · <b>needs ${needOf(c)}</b>/shift</div>
     ${list}
     <div class="row" style="margin-top:8px"><button class="btn sm" data-cedit="${i}">Edit</button><button class="btn sm" data-csel="${esc(c.code)}">Select these</button><button class="btn sm danger" data-cdel="${i}">Delete</button></div></div>`}).join('')||'<div class="empty">No centres yet.</div>';
   const un=records.filter(r=>!hasDuty(r));
@@ -911,7 +993,7 @@ $('#centreGrid').addEventListener('click',e=>{const b=e.target.closest('button')
   if(b.dataset.cedit)editCentre(+b.dataset.cedit);
 });
 function editCentre(i){const c=i>=0?centres[i]:{code:'',name:'',address:'',incharge:'',mobile:'',rooms:''};
-  const F=[['code','Centre code'],['name','Institution name'],['address','Address'],['incharge','In-charge'],['mobile','In-charge mobile'],['rooms','Rooms']];
+  const F=[['code','Centre code'],['name','Institution name'],['address','Address'],['incharge','In-charge'],['mobile','In-charge mobile'],['rooms','Rooms'],['need','Videographers needed per shift']];
   showMsg(`<h3 style="margin-top:0">${i>=0?'Edit':'Add'} centre</h3>${F.map(([k,l])=>`<label class="f">${l}</label><input type="text" data-cf="${k}" value="${esc(c[k]??'')}">`).join('')}`,
    [['Save',()=>{const n={};$$('[data-cf]').forEach(x=>n[x.dataset.cf]=x.value.trim());if(!n.code||!n.name){toast('Code and name are required');return}
      if(i>=0){const old=centres[i].code;centres[i]=n;if(old!==n.code)records.forEach(r=>{let ch=false;(r.duties||[]).forEach(d=>{if(d.centre===old){d.centre=n.code;ch=true}});if(r.centre===old){r.centre=n.code;ch=true}if(ch)saveRec(r)})}else centres.push(n);
@@ -1183,7 +1265,7 @@ async function drawBack(r,duties){duties=duties||dutiesOf(r);
   if(y<bottomTop-hS){setF(x,hS,'700');x.fillStyle=C;x.textAlign='left';x.fillText(lab('instr').toUpperCase(),pad,y);y+=hS*0.7+T('back',18)*0.8;
     const avail=bottomTop-y;let sz=T('back',18);const min=sz*0.55;let lines;do{setF(x,sz,'500');lines=[];(S.terms||'').split('\n').filter(Boolean).forEach(t=>wrap(x,'• '+t,W-pad*2).forEach(l=>lines.push(l)));if(lines.length*(sz*1.38)<=avail)break;sz-=0.5}while(sz>min);
     x.fillStyle='#374151';lines.slice(0,Math.max(0,Math.floor(avail/(sz*1.38)))).forEach((l,i)=>x.fillText(l,pad,y+i*sz*1.38));}
-  if(qrS){const dTxt=duties.map(d=>{const se=sessionOf(d.sid);return (se?sesLabel(se,{time:true})+' @ ':'')+d.centre}).join('\n');const q=qrCanvas(`${r.name}\nID: ${r.id}\nFather: ${r.father||''}\nMob: ${r.mobile||''}\n${dTxt||'No duty'}\n${S.org}`,qrS*2);x.drawImage(q,pad,H-footH-qrS-14,qrS,qrS)}
+  if(qrS){const dTxt=duties.map(d=>{const se=sessionOf(d.sid);return (se?sesLabel(se,{time:true})+' @ ':'')+d.centre}).join('\n');const qrText=(API&&r.tokens&&r.tokens.chk&&S.qrMode!=='info')?location.origin+'/checkin?t='+r.tokens.chk:`${r.name}\nID: ${r.id}\nFather: ${r.father||''}\nMob: ${r.mobile||''}\n${dTxt||'No duty'}\n${S.org}`;const q=qrCanvas(qrText,qrS*2);x.drawImage(q,pad,H-footH-qrS-14,qrS,qrS)}
   const sx=W-pad;const ly=H-footH-(P?56:40);
   if(sig){const sh=P?70:56,sw=Math.min(sig.width*sh/sig.height,220);x.drawImage(sig,sx-sw,ly-sh-6,sw,sh)}
   x.strokeStyle='#111827';x.lineWidth=2;x.beginPath();x.moveTo(sx-(P?250:260),ly);x.lineTo(sx,ly);x.stroke();
@@ -1241,13 +1323,13 @@ $('#prevWho').onchange=renderPreview;
 function sortByCentre(list){return [...list].sort((a,b)=>(a.centre||'zzzzz').localeCompare(b.centre||'zzzzz')||String(a.name).localeCompare(String(b.name)))}
 const selRecs=()=>sortByCentre(records.filter(r=>selected.has(r.rid)));
 function cardItems(people){const out=[];const mode=sessions.length?(S.cardMode||'person'):'person';
-  for(const r of people){let ds=dutiesOf(r);if(qSid)ds=ds.filter(d=>d.sid===qSid);
+  for(const r of people){if(r.status==='rejected')continue;let ds=dutiesOf(r);if(qSid)ds=ds.filter(d=>d.sid===qSid);
     if(!ds.length){if(!qSid)out.push({r,duties:[]});continue}
     if(mode==='duty')ds.forEach(d=>out.push({r,duties:[d]}));
     else if(mode==='centre'){const g={};ds.forEach(d=>(g[d.centre]=g[d.centre]||[]).push(d));Object.values(g).forEach(v=>out.push({r,duties:v}))}
     else out.push({r,duties:ds})}
   return out.sort((a,b)=>{const ka=a.duties[0],kb=b.duties[0];return (ka?sesIdx(ka.sid):9999)-(kb?sesIdx(kb.sid):9999)||(ka?ka.centre:'~').localeCompare(kb?kb.centre:'~')||String(a.r.name).localeCompare(String(b.r.name))})}
-const inQ=r=>qSid?dutiesOf(r).some(d=>d.sid===qSid):hasDuty(r);
+const inQ=r=>r.status!=='rejected'&&(qSid?dutiesOf(r).some(d=>d.sid===qSid):hasDuty(r));
 let thumbT;
 function renderGenerate(){
   const list=selRecs();const items=cardItems(list);
@@ -1332,12 +1414,474 @@ $('#btnList').onclick=async()=>{const list=selRecs();if(!list.length){toast('Sel
   await saveFile('centre-wise-videographer-list.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})))};
 
 /* ================= nav ================= */
-$$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));
-  if(b.dataset.v==='design'){renderFieldChk();renderLayoutInfo();renderPreview()}if(b.dataset.v==='quick')renderGenerate();if(b.dataset.v==='centres')renderCentres()});
-function renderAll(){renderFilter();renderTable();renderGenerate();renderCentres();if($('#v-design').classList.contains('on'))renderPreview()}
+function showView(v){const b=document.querySelector(`nav button[data-v="${v}"]`);if(!b)return;$$('nav button').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(el=>el.classList.toggle('on',el.id==='v-'+v));
+  if(v==='design'){renderFieldChk();renderLayoutInfo();renderPreview()}if(v==='quick')renderGenerate();if(v==='centres')renderCentres();if(typeof onShowView==='function')onShowView(v)}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)showView(b.dataset.v)});
+function renderAll(){renderFilter();renderTable();renderGenerate();renderCentres();if($('#v-design').classList.contains('on'))renderPreview();if(typeof onRenderAll==='function')onRenderAll()}
 
 const fontsReady=(document.fonts?Promise.race([Promise.all([document.fonts.load(`700 20px Inter`),document.fonts.load(`800 20px Inter`),document.fonts.load(`600 20px "Noto Sans Devanagari"`,'अ')]),new Promise(r=>setTimeout(r,4000))]):Promise.resolve()).catch(()=>{});
 bindDesign();renderAll();initStore();
+</script>
+<script>
+/* =====================================================================
+   Extra features: exams, review (approve/reject), duplicate checks,
+   auto-assign, overview, messages, attendance, digital cards, reports.
+   Shares globals with the main script.
+   ===================================================================== */
+(function injectCss(){const st=document.createElement('style');st.textContent=`
+.ovtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.ovtiles div{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.ovtiles b{display:block;font-size:22px}.ovtiles span{font-size:12px;color:var(--mute)}
+.ovtiles .hl{border-color:#2563eb;cursor:pointer}.ovtiles .hl b{color:#2563eb}
+.ovgrid{display:grid;grid-template-columns:2fr 1fr;gap:14px}@media(max-width:1000px){.ovgrid{grid-template-columns:1fr}}
+.cov{border-collapse:collapse;font-size:12px}.cov th,.cov td{border:1px solid var(--line);padding:5px 7px;text-align:center;white-space:nowrap}
+.cov td.ok{background:color-mix(in srgb,var(--ok) 18%,transparent)}.cov td.part{background:color-mix(in srgb,var(--warn) 18%,transparent)}.cov td.none{background:color-mix(in srgb,var(--danger) 14%,transparent)}
+.bars{display:flex;align-items:flex-end;gap:4px;height:140px;margin-top:12px;border-bottom:1px solid var(--line)}
+.bars div{flex:1;background:var(--brand);border-radius:3px 3px 0 0;position:relative;min-height:2px}
+.bars div span{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--mute);white-space:nowrap}
+.bars div i{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:10px;font-style:normal;color:var(--ink)}
+.msgrow{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;gap:12px;align-items:flex-start}
+.msgrow .t{flex:1;min-width:0}.msgrow pre{white-space:pre-wrap;font:12px/1.4 Inter,sans-serif;color:var(--mute);margin:6px 0 0;max-height:0;overflow:hidden;transition:max-height .2s}
+.msgrow.open pre{max-height:400px}.msgrow.sent{opacity:.75}
+.wa{background:#25d366!important;border-color:#25d366!important;color:#fff!important;text-decoration:none}
+.att-p{color:var(--ok);font-weight:700}.att-a{color:var(--danger)}
+.etools{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg);display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}
+.audit td{font-size:12px;padding:5px 8px}
+.examPick select{font-size:13px}
+`;document.head.appendChild(st)})();
+
+const fmtDT=iso=>{if(!iso)return '';const d=new Date(iso);if(isNaN(d))return iso;return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+const curExam=()=>examsList.find(e=>e.id===examId);
+const ses0=()=>sessions.length?sessions:[{sid:'',date:'',name:'',start:'',end:''}];
+const sesName=se=>se&&se.sid?sesLabel(se,{time:true}):'Exam day';
+const eligible=r=>r.status!=='rejected';
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copied')}catch(e){toast('Copy failed – select and copy manually')}}
+
+/* ================= EXAMS (online version) ================= */
+function renderExamPick(){
+  const sel=$('#examSel');if(!sel||!API)return;
+  sel.innerHTML=examsList.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.archived?' (archived)':''}</option>`).join('')||'<option value="">No exam</option>';
+  sel.value=examId;
+}
+$('#examSel').onchange=e=>{try{localStorage.setItem('jv-exam',e.target.value)}catch(_){ }flushSettings();setTimeout(()=>location.reload(),200)};
+async function examApi(method,payload,q=''){const d=await apiFetch('/api/admin/exams'+q,{method,body:method==='GET'||method==='DELETE'?undefined:JSON.stringify(payload)});if(d.exams)examsList=d.exams;renderExamPick();return d}
+$('#examMgr').onclick=()=>{
+  const rows=examsList.map(e=>`<tr data-eid="${esc(e.id)}"><td><b>${esc(e.name)}</b>${e.id===examId?' <span class="pill ok">open</span>':''}${e.archived?' <span class="pill no">archived</span>':''}<div class="small muted">Created ${esc(fmtDate(e.createdAt))} · check-in PIN ${e.hasPin?'set':'not set'}</div></td>
+    <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-ea="open">Open</button> <button class="btn sm" data-ea="rename">Rename</button> <button class="btn sm" data-ea="pin">PIN</button> <button class="btn sm" data-ea="arch">${e.archived?'Unarchive':'Archive'}</button> <button class="btn sm danger" data-ea="del">Delete</button></td></tr>`).join('');
+  showMsg(`<h3 style="margin-top:0">Exams</h3><p class="small muted">Each exam has its own centres, shifts, duties, card design and attendance. Registered people are shared by all exams.</p>
+   <table style="width:100%">${rows}</table>
+   <div class="sec">New exam</div><input type="text" id="exName" placeholder="e.g. Patwari Exam – Jan 2027">
+   <label class="f"><input type="checkbox" id="exCopyDesign" checked> Copy card design from the open exam</label>
+   <label class="f"><input type="checkbox" id="exCopyCen"> Copy centres</label>
+   <label class="f"><input type="checkbox" id="exCopySes"> Copy dates &amp; shifts</label>`,
+   [['Create exam',async()=>{const name=$('#exName').value.trim();if(name.length<2){toast('Enter a name');return}
+      try{flushSettings();const d=await examApi('POST',{name,copyFrom:$('#exCopyDesign').checked||$('#exCopyCen').checked||$('#exCopySes').checked?examId:'',copyCentres:$('#exCopyCen').checked,copySessions:$('#exCopySes').checked});
+        try{localStorage.setItem('jv-exam',d.id)}catch(_){ }toast('Exam created');setTimeout(()=>location.reload(),300)}catch(e){toast(e.message)}},'pri'],['Close']]);
+  $('#msgBody').querySelectorAll('[data-ea]').forEach(b=>b.onclick=async()=>{const id=b.closest('tr').dataset.eid;const e=examsList.find(x=>x.id===id);const a=b.dataset.ea;
+    try{
+      if(a==='open'){try{localStorage.setItem('jv-exam',id)}catch(_){ }location.reload();return}
+      if(a==='rename'){showMsg(`<h3 style="margin-top:0">Rename exam</h3><input type="text" id="exRn" value="${esc(e.name)}">`,[['Save',async()=>{try{await examApi('PUT',{id,name:$('#exRn').value});toast('Renamed')}catch(err){toast(err.message)}},'pri'],['Cancel']]);return}
+      if(a==='pin'){pinDialog(id);return}
+      if(a==='arch'){await examApi('PUT',{id,archived:!e.archived});$('#examMgr').click();return}
+      if(a==='del'){showMsg(`<h3 style="margin-top:0">Delete “${esc(e.name)}”?</h3><p class="small">This permanently deletes this exam's centres, shifts, duties, digital cards and attendance. Registered people are kept.</p><label class="f">Type <b>DELETE</b> to confirm</label><input type="text" id="exDel">`,
+        [['Delete exam',async()=>{if($('#exDel').value!=='DELETE'){toast('Type DELETE to confirm');return}try{await examApi('DELETE',null,'?id='+encodeURIComponent(id));if(id===examId){try{localStorage.removeItem('jv-exam')}catch(_){ }location.reload()}else toast('Exam deleted')}catch(err){toast(err.message)}},'danger'],['Cancel']]);return}
+    }catch(err){toast(err.message)}});
+};
+function pinDialog(id){id=id||examId;const e=examsList.find(x=>x.id===id);
+  showMsg(`<h3 style="margin-top:0">Check-in PIN – ${esc(e?e.name:'')}</h3><p class="small muted">Staff type this PIN once on their phone to scan cards for this exam. Use 6–10 digits and share it only with your check-in staff. Leave empty to turn check-in off.</p>
+   <input type="text" id="pinIn" inputmode="numeric" maxlength="10" placeholder="e.g. 482915" autocomplete="off"><div class="row" style="margin-top:8px"><button class="btn sm" id="pinGen">Generate random PIN</button></div>`,
+   [['Save PIN',async()=>{const pin=$('#pinIn').value.trim();try{await examApi('PUT',{id,pin});toast(pin?'PIN saved – note it down':'Check-in turned off');renderAttendance()}catch(err){toast(err.message)}},'pri'],['Cancel']]);
+  $('#pinGen').onclick=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);$('#pinIn').value=String(a[0]%900000+100000)}}
+
+/* ================= AUDIT LOG ================= */
+$('#btnAudit').onclick=async()=>{try{const d=await apiFetch('/api/admin/audit');
+  const names={login:'Admin login','login-failed':'Wrong admin password',logout:'Logout',register:'New registration','self-edit':'Person corrected details','self-find-failed':'Failed registration lookup','add-person':'Person added','delete-person':'Person deleted','reset-links':'Links reset','status-reviewed':'Approved','status-rejected':'Rejected','status-new':'Marked new','exam-create':'Exam created','exam-update':'Exam updated','exam-delete':'Exam deleted',checkin:'Checked in','checkin-undo':'Check-in undone','checkin-login':'Check-in staff login','checkin-login-failed':'Wrong check-in PIN'};
+  const byRid=new Map(records.map(r=>[r.rid,r]));
+  showMsg(`<h3 style="margin-top:0">🛡 Activity log</h3><p class="small muted">Last 300 events: logins, registrations, approvals, deletions and check-ins.</p><div style="max-height:60vh;overflow:auto"><table class="audit"><tr><th>When</th><th>What</th><th>Who / detail</th><th>IP</th></tr>${
+    d.rows.map(x=>`<tr><td>${esc(fmtDT(x.at))}</td><td>${esc(names[x.action]||x.action)}</td><td>${esc([x.id||(byRid.get(x.rid)||{}).name||'',x.name||'',x.reason||''].filter(Boolean).join(' · '))}</td><td class="muted">${esc(x.ip||'')}</td></tr>`).join('')}</table></div>`,[['Close']])}catch(e){toast(e.message)}};
+
+/* ================= EDIT MODAL: review + links ================= */
+function onOpenEdit(r,isNewPerson){
+  const box=$('#editTools');if(!box)return;
+  if(isNewPerson){box.innerHTML='';return}
+  const st=r.status||'reviewed';
+  const lbl={new:'<span class="pill new">NEW</span> waiting for review',edited:'<span class="pill warn">EDITED</span> corrected by the person',reviewed:'<span class="pill ok">Approved</span>',rejected:`<span class="pill bad">Rejected</span> ${esc(r.rejectReason||'')}`}[st]||esc(st);
+  let html=`<div class="etools"><span>${lbl}</span><span style="flex:1"></span>
+    ${st!=='reviewed'?'<button class="btn sm" data-et="approve">✓ Approve</button>':''}
+    ${st!=='rejected'?'<button class="btn sm danger" data-et="reject">✗ Reject…</button>':''}</div>`;
+  if(API&&r.tokens){html+=`<div class="etools">Links:
+    ${r.tokens.card?'<button class="btn sm" data-et="card">📱 Copy digital card link</button>':''}
+    ${r.tokens.edit?'<button class="btn sm" data-et="edit">✏️ Copy correction link</button>':''}
+    <button class="btn sm" data-et="reset" title="Old card QR codes and links stop working">🔄 Reset links</button>
+    ${r.cardAt?`<span class="muted">card published ${esc(fmtDT(r.cardAt))}</span>`:'<span class="muted">digital card not published yet</span>'}</div>`}
+  box.innerHTML=html;
+  box.onclick=async e=>{const a=e.target.closest('[data-et]');if(!a)return;const act=a.dataset.et;
+    if(act==='approve'){r.status='reviewed';r.rejectReason='';saveRec(r);closeModals();renderAll();toast(r.name+' approved')}
+    if(act==='reject'){showMsg(`<h3 style="margin-top:0">Reject ${esc(r.name)}?</h3><p class="small muted">The person sees this reason when they open their correction link, and can fix it. Rejected people are not printed or auto-assigned.</p>
+      <label class="f">Reason</label><select id="rjPick"><option>Photo is not clear – please upload a clear passport-style photo</option><option>Name or father's name looks wrong – please check</option><option>Mobile number is not reachable – please correct it</option><option>Duplicate registration</option><option value="">Other (type below)</option></select><textarea id="rjText" placeholder="Reason shown to the person"></textarea>`,
+      [['Reject',()=>{const reason=($('#rjText').value.trim()||$('#rjPick').value).slice(0,300);if(!reason){toast('Enter a reason');return}
+        r.status='rejected';r.rejectReason=reason;selected.delete(r.rid);saveRec(r);closeModals();renderAll();toast(r.name+' rejected')},'danger'],['Cancel']])}
+    if(act==='card')copyText(location.origin+'/id?t='+r.tokens.card);
+    if(act==='edit')copyText(location.origin+'/?edit='+r.tokens.edit);
+    if(act==='reset'){showMsg(`<h3 style="margin-top:0">Reset ${esc(r.name)}'s links?</h3><p class="small">Their old correction link, digital card link and the QR code on any printed card stop working. Use this if a card or link was lost or shared. Reprint the card afterwards.</p>`,
+      [['Reset links',async()=>{try{const d=await apiFetch('/api/admin/record?rid='+encodeURIComponent(r.rid)+ex()+'&action=resetLinks',{method:'POST',body:'{}'});Object.assign(r,d.record);toast('Links reset – reprint the card');renderAll()}catch(err){toast(err.message)}},'danger'],['Cancel']])}
+  };
+}
+
+/* ================= DUPLICATE CHECKS ================= */
+const photoHash=new Map();let hashing=false;
+async function aHash(src){const img=await cachedImg(src);if(!img)return null;const c=document.createElement('canvas');c.width=c.height=9;const x=c.getContext('2d',{willReadFrequently:true});
+  try{x.drawImage(img,0,0,9,8);const d=x.getImageData(0,0,9,8).data;let bits='';for(let y=0;y<8;y++)for(let i=0;i<8;i++){const p=(y*9+i)*4,q=(y*9+i+1)*4;bits+=(d[p]+d[p+1]+d[p+2])>(d[q]+d[q+1]+d[q+2])?'1':'0'}return bits}catch(e){return null}}
+async function hashPhotos(){if(hashing)return;hashing=true;let changed=false;
+  for(const r of records){if(!r.photo)continue;const k=r.rid+'|'+r.photo.slice(-40);if(photoHash.has(k))continue;photoHash.set(k,await aHash(r.photo));changed=true;await new Promise(z=>setTimeout(z,5))}
+  hashing=false;if(changed)renderTable()}
+function extraIssues(issues){
+  const add=(r,m)=>issues.set(r.rid,issues.has(r.rid)?issues.get(r.rid)+'; '+m:m);
+  const groups=(keyFn)=>{const m=new Map();records.forEach(r=>{const k=keyFn(r);if(!k)return;if(!m.has(k))m.set(k,[]);m.get(k).push(r)});return [...m.values()].filter(g=>g.length>1)};
+  groups(r=>String(r.aadhaar||'').replace(/\D/g,'').length===12?String(r.aadhaar).replace(/\D/g,''):'').forEach(g=>g.forEach(r=>add(r,'Same Aadhaar as '+g.filter(o=>o!==r).map(o=>o.name).join(', '))));
+  groups(r=>r.name&&r.father?norm(r.name)+'|'+norm(r.father):'').forEach(g=>g.forEach(r=>add(r,'Same name & father as '+g.filter(o=>o!==r).map(o=>o.id).join(', '))));
+  const hs=records.map(r=>[r,r.photo?photoHash.get(r.rid+'|'+r.photo.slice(-40)):null]).filter(x=>x[1]);
+  for(let i=0;i<hs.length;i++)for(let j=i+1;j<hs.length;j++){let d=0;const a=hs[i][1],b=hs[j][1];for(let k=0;k<64;k++)if(a[k]!==b[k])d++;
+    if(d<=4){add(hs[i][0],'Photo looks the same as '+hs[j][0].name);add(hs[j][0],'Photo looks the same as '+hs[i][0].name)}}
+  records.forEach(r=>{if(r.status==='rejected')return;if(!r.photo&&r.source==='self')add(r,'No photo')});
+}
+
+/* ================= AUTO-ASSIGN ================= */
+$('#btnAuto').onclick=()=>{
+  if(!centres.length){toast('Add exam centres first');return}
+  const list=ses0();
+  showMsg(`<h3 style="margin-top:0">⚡ Auto-assign duties</h3>
+   <p class="small muted">Fills each centre up to its “needed per shift” number (now ${centres.map(c=>c.code+': '+needOf(c)).join(', ')}). Change a centre's number with its Edit button.</p>
+   <label class="f">Shifts</label><div class="chk">${list.map(se=>`<label class="on"><input type="checkbox" data-as="${esc(se.sid)}" checked> ${esc(sesName(se))}</label>`).join('')}</div>
+   <label class="f">Default needed per shift (centres without their own number)</label><input type="number" id="asNeed" min="0" max="50" value="${S.defaultNeed||2}" style="width:100px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)">
+   <label class="f"><input type="radio" name="asMode" value="fill" checked> Only fill empty places (keep current duties)</label>
+   <label class="f"><input type="radio" name="asMode" value="redo"> Start again for these shifts (replace current duties)</label>
+   <label class="f"><input type="checkbox" id="asApproved" ${records.some(isNew)?'checked':''}> Only approved people (skip new / edited registrations)</label>
+   <label class="f"><input type="checkbox" id="asSame" checked> Keep a person at the same centre for both shifts of a day</label>
+   <div id="asPrev" class="help" style="margin-top:12px">Press Preview to see the result before anything changes.</div>`,
+   [['Preview',()=>{},''],['Apply',()=>{},'pri'],['Cancel']]);
+  const btns=$('#msgBtns').querySelectorAll('button');let plan=null;
+  const calc=()=>{S.defaultNeed=Math.max(0,parseInt($('#asNeed').value)||0);
+    const sids=[...$('#msgBody').querySelectorAll('[data-as]')].filter(x=>x.checked).map(x=>x.dataset.as);
+    plan=autoPlan(sids,document.querySelector('[name=asMode]:checked').value,$('#asApproved').checked,$('#asSame').checked);
+    $('#asPrev').innerHTML=`<b>${plan.changes.length} duties will be ${plan.redo?'set':'added'}</b>${plan.removed?`, ${plan.removed} current duties replaced`:''}.<br>`+plan.summary.map(x=>`${esc(x.label)}: ${x.filled}/${x.need} filled${x.short?` <span style="color:var(--danger)">– ${x.short} short</span>`:''}`).join('<br>')+
+      (plan.summary.some(x=>x.short)?'<br><span class="small">Not enough eligible people for some shifts. Approve more people or reduce the numbers needed.</span>':'')};
+  btns[0].onclick=e=>{e.stopPropagation();calc()};
+  btns[1].onclick=()=>{if(!plan)calc();applyPlan(plan);$('#msgModal').classList.remove('on')};
+};
+function autoPlan(sids,mode,onlyApproved,sameCentre){
+  const pool=records.filter(r=>eligible(r)&&(!onlyApproved||!isNew(r)));
+  const state=new Map(records.map(r=>[r.rid,sessions.length?(r.duties||[]).filter(d=>sessionOf(d.sid)).map(d=>({...d})):(r.centre?[{sid:'',centre:r.centre}]:[])]));
+  let removed=0;
+  if(mode==='redo')for(const [rid,ds] of state){const before=ds.length;const keep=ds.filter(d=>!sids.includes(d.sid));removed+=before-keep.length;state.set(rid,keep)}
+  const changes=[],summary=[];
+  const rnd=new Map(pool.map(r=>[r.rid,Math.random()]));
+  const dateOf=sid=>(sessionOf(sid)||{}).date||'';
+  for(const sid of sids){
+    for(const c of centres){
+      const need=needOf(c);let have=[...state.values()].filter(ds=>ds.some(d=>d.sid===sid&&d.centre===c.code)).length;
+      while(have<need){
+        const cand=pool.filter(r=>!state.get(r.rid).some(d=>d.sid===sid));
+        if(!cand.length)break;
+        const score=r=>{const ds=state.get(r.rid);let s=-ds.length*10+rnd.get(r.rid);
+          if(sameCentre&&sid){const sameDay=ds.filter(d=>dateOf(d.sid)===dateOf(sid));if(sameDay.some(d=>d.centre===c.code))s+=100;else if(sameDay.length)s-=40}
+          return s};
+        cand.sort((a,b)=>score(b)-score(a));const pick=cand[0];
+        state.get(pick.rid).push({sid,centre:c.code});changes.push({rid:pick.rid,sid,centre:c.code});have++;
+      }
+      summary.push({label:`${sesName(sessionOf(sid)||{sid:''})} · ${c.code}`,need,filled:have,short:Math.max(0,need-have)});
+    }
+  }
+  const agg=[];sids.forEach(sid=>{const rows=summary.filter((_,i)=>true).filter(x=>x.label.startsWith(sesName(sessionOf(sid)||{sid:''})));agg.push({label:sesName(sessionOf(sid)||{sid:''}),need:rows.reduce((a,b)=>a+b.need,0),filled:rows.reduce((a,b)=>a+b.filled,0),short:rows.reduce((a,b)=>a+b.short,0)})});
+  return {changes,state,removed,redo:mode==='redo',summary:agg};
+}
+function applyPlan(plan){
+  let n=0;
+  for(const r of records){const ds=plan.state.get(r.rid);if(!ds)continue;
+    const before=JSON.stringify(sessions.length?(r.duties||[]).filter(d=>sessionOf(d.sid)):(r.centre?[{sid:'',centre:r.centre}]:[]));
+    if(JSON.stringify(ds)===before)continue;
+    if(sessions.length){r.duties=ds;r.centre=(dutiesOf(r)[0]||{}).centre||''}else r.centre=(ds[0]||{}).centre||'';
+    if(ds.length)selected.add(r.rid);saveRec(r);n++}
+  saveSettings();renderAll();toast(`Auto-assign done – ${plan.changes.length} duties, ${n} people updated`);
+}
+
+/* ================= OVERVIEW ================= */
+function renderOverview(){
+  if(!$('#v-overview').classList.contains('on'))return;
+  const c=k=>records.filter(k).length;
+  const tiles=[
+    ['Registered',records.length],
+    ['To review (new / edited)',c(isNew),'hl','new'],
+    ['Approved',c(r=>r.status==='reviewed'||!r.status)],
+    ['Rejected',c(r=>r.status==='rejected')],
+    ['With a duty',c(r=>eligible(r)&&dutiesOf(r).length)],
+    ['Cards printed',c(r=>r.issuedAt)],
+    ...(API?[['Digital cards',c(r=>r.cardAt)],['Messages sent',c(r=>r.sentAt)]]:[['Messages sent',c(r=>r.sentAt)]]),
+  ];
+  $('#ovTiles').innerHTML=tiles.map(([l,v,cls,f])=>`<div class="${cls||''}" ${f?`data-of="${f}"`:''}><b>${v}</b><span>${l}</span></div>`).join('');
+  $('#ovTiles').onclick=e=>{const t=e.target.closest('[data-of]');if(t){$('#filter').value=t.dataset.of;showView('records');renderTable()}};
+  // coverage
+  const L=ses0();
+  if(!centres.length)$('#ovCover').innerHTML='<div class="small muted">Add exam centres on the Centres &amp; shifts tab.</div>';
+  else{let tot=[0,0];
+    $('#ovCover').innerHTML=`<table class="cov"><tr><th>Centre</th>${L.map(se=>`<th>${esc(se.sid?sesShort(se):'Duty')}</th>`).join('')}</tr>${centres.map(cn=>`<tr><td style="text-align:left"><b>${esc(cn.code)}</b> <span class="muted">${esc(cn.name.slice(0,28))}</span></td>${L.map(se=>{const n=records.filter(r=>eligible(r)&&dutiesOf(r).some(d=>d.centre===cn.code&&(!se.sid||d.sid===se.sid))).length;const need=needOf(cn);tot[0]+=Math.min(n,need);tot[1]+=need;
+      return `<td class="${n>=need?'ok':n?'part':'none'}">${n}/${need}</td>`}).join('')}</tr>`).join('')}</table><div class="small muted" style="margin-top:6px">${tot[0]} of ${tot[1]} places filled${tot[1]>tot[0]?` – <a href="#" id="ovAuto">auto-assign the rest</a>`:''}</div>`;
+    const a=$('#ovAuto');if(a)a.onclick=e=>{e.preventDefault();showView('centres');$('#btnAuto').click()}}
+  // registrations per day
+  const days=[];for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(ymd(d))}
+  const cnt=days.map(d=>records.filter(r=>(r.createdAt||'').slice(0,10)===d&&r.source==='self').length);const mx=Math.max(1,...cnt);
+  $('#ovRegs').innerHTML=days.map((d,i)=>`<div style="height:${Math.round(cnt[i]/mx*100)}%" title="${d}: ${cnt[i]}"><i>${cnt[i]||''}</i><span>${d.slice(8)}/${d.slice(5,7)}</span></div>`).join('');
+  // attendance
+  $('#ovAttWrap').style.display=API?'block':'none';
+  if(API){$('#ovAtt').innerHTML=sessions.length?sessions.map(se=>{const exp=records.filter(r=>eligible(r)&&dutiesOf(r).some(d=>d.sid===se.sid));const pr=exp.filter(r=>(r.checkins||[]).some(x=>x.sid===se.sid)).length;
+    return `<div class="small" style="margin:4px 0">${esc(sesShort(se))}: <b>${pr}</b> / ${exp.length} arrived</div>`}).join(''):'<div class="small muted">Add dates &amp; shifts to track attendance.</div>'}
+  $('#ovUpdated').textContent='Updated '+fmtDT(new Date().toISOString());
+}
+
+/* ================= MESSAGES (WhatsApp) ================= */
+const TPL={duty:`Namaste {name} ji,\n\nYour duty as videographer for *{exam}*:\n{duties}\n\nYour ID: {id}${API?'\nYour ID card on phone: {card_link}':''}\nPlease reach the centre 1 hour before the shift with your ID card and a government photo ID.\n\n– {org}`,
+  reminder:`Reminder: {name} ji, your videography duty for *{exam}* is tomorrow.\n{duties}\n\nPlease be on time. ID: {id}\n– {org}`};
+let msgKind='duty';
+function msgFor(r,kind){
+  const ds=dutiesOf(r).filter(d=>!msgSid()||d.sid===msgSid());
+  const dl=ds.map(d=>{const se=sessionOf(d.sid),c=centreOf(d.centre)||{name:''};return `• ${se?sesLabel(se,{time:true})+'\n  ':''}${d.centre} – ${c.name}${c.address?', '+c.address:''}`}).join('\n')||'(no duty assigned yet)';
+  const first=centreOf((ds[0]||{}).centre)||{};
+  const t=(kind==='reminder'?S.msgReminder:S.msgDuty)||TPL[kind];
+  return t.replace(/\{name\}/g,r.name||'').replace(/\{id\}/g,r.id||'').replace(/\{father\}/g,r.father||'').replace(/\{exam\}/g,(API&&curExam()?curExam().name:S.event)||'').replace(/\{org\}/g,S.org||'')
+    .replace(/\{duties\}/g,dl).replace(/\{centre\}/g,first.code?`${first.code} – ${first.name}`:'')
+    .replace(/\{card_link\}/g,API&&r.tokens&&r.tokens.card?location.origin+'/id?t='+r.tokens.card:'').replace(/\{edit_link\}/g,API&&r.tokens&&r.tokens.edit?location.origin+'/?edit='+r.tokens.edit:'');
+}
+const msgSid=()=>$('#msgSes').value;
+const waNum=m=>{const d=String(m||'').replace(/\D/g,'');return d.length===10?'91'+d:(d.length===12&&d.startsWith('91')?d:'')};
+function msgPeople(){const show=$('#msgShow').value;
+  return records.filter(r=>eligible(r)&&dutiesOf(r).some(d=>!msgSid()||d.sid===msgSid())).filter(r=>show==='all'?true:show==='sel'?selected.has(r.rid):!r.sentAt)}
+function renderMessages(){
+  if(!$('#v-messages').classList.contains('on'))return;
+  const cur=$('#msgSes').value;$('#msgSes').innerHTML='<option value="">All dates &amp; shifts</option>'+sessions.map(se=>`<option value="${se.sid}">${esc(sesLabel(se,{time:true}))}</option>`).join('');$('#msgSes').value=sessions.some(s=>s.sid===cur)?cur:'';
+  if(document.activeElement!==$('#msgTpl'))$('#msgTpl').value=(msgKind==='reminder'?S.msgReminder:S.msgDuty)||TPL[msgKind];
+  const list=msgPeople();$('#msgCount').textContent=`${list.length} people · ${records.filter(r=>r.sentAt).length} sent so far`;
+  $('#msgList').innerHTML=list.map(r=>{const n=waNum(r.mobile);const txt=msgFor(r,msgKind);
+    return `<div class="msgrow ${r.sentAt?'sent':''}" data-rid="${r.rid}"><div class="t"><b>${esc(r.name)}</b> <span class="small muted">${esc(r.mobile||'no mobile')}${r.sentAt?' · sent '+esc(fmtDT(r.sentAt)):''}</span>
+      <div class="small"><a href="#" data-mt="toggle">Show message</a></div><pre>${esc(txt)}</pre></div>
+      ${n?`<a class="btn sm wa" data-mt="wa" target="_blank" rel="noopener" href="https://wa.me/${n}?text=${encodeURIComponent(txt)}">WhatsApp</a>`:'<span class="small" style="color:var(--danger)">invalid mobile</span>'}
+      <button class="btn sm" data-mt="copy">Copy</button></div>`}).join('')||'<div class="empty">Nobody to message. Assign duties first, or change the filter.</div>';
+}
+$('#msgList').addEventListener('click',e=>{const a=e.target.closest('[data-mt]');if(!a)return;const row=a.closest('.msgrow');const r=records.find(x=>x.rid===row.dataset.rid);
+  if(a.dataset.mt==='toggle'){e.preventDefault();row.classList.toggle('open');a.textContent=row.classList.contains('open')?'Hide message':'Show message'}
+  if(a.dataset.mt==='copy')copyText(msgFor(r,msgKind));
+  if(a.dataset.mt==='wa'){r.sentAt=new Date().toISOString();saveRec(r);setTimeout(renderMessages,300)}});
+$('#msgNext').onclick=()=>{const r=msgPeople().find(x=>!x.sentAt&&waNum(x.mobile));if(!r){toast('Everyone in this list has been messaged');return}
+  const w=window.open(`https://wa.me/${waNum(r.mobile)}?text=${encodeURIComponent(msgFor(r,msgKind))}`,'_blank','noopener');r.sentAt=new Date().toISOString();saveRec(r);renderMessages();if(!w)toast('Allow pop-ups, or use the green WhatsApp button')};
+$('#msgTpl').oninput=e=>{if(msgKind==='reminder')S.msgReminder=e.target.value;else S.msgDuty=e.target.value;saveSettings();clearTimeout(renderMessages._t);renderMessages._t=setTimeout(renderMessages,500)};
+$('#msgReset').onclick=()=>{if(msgKind==='reminder')S.msgReminder='';else S.msgDuty='';saveSettings();$('#msgTpl').value=TPL[msgKind];renderMessages()};
+document.querySelectorAll('[name=mt]').forEach(x=>x.onchange=()=>{msgKind=x.value;$('#msgTpl').value=(msgKind==='reminder'?S.msgReminder:S.msgDuty)||TPL[msgKind];renderMessages()});
+$('#msgSes').onchange=renderMessages;$('#msgShow').onchange=renderMessages;
+
+/* ================= ATTENDANCE (online) ================= */
+let attTimer=null;
+function renderAttendance(){
+  if(!API||!$('#v-attendance').classList.contains('on'))return;
+  const e=curExam();
+  $('#chkSetup').innerHTML=e&&e.hasPin?`Staff PIN is set for <b>${esc(e.name)}</b>. Staff open the check-in link, enter the PIN once, then scan each card's QR code.`:'<span style="color:var(--warn)">No staff PIN yet – set one to turn on QR check-in for this exam.</span>';
+  const cur=$('#attSes').value;$('#attSes').innerHTML=sessions.map(se=>`<option value="${se.sid}">${esc(sesLabel(se,{time:true}))}</option>`).join('')||'<option value="">Add dates &amp; shifts first</option>';
+  if(sessions.some(s=>s.sid===cur))$('#attSes').value=cur;else{const today=ymd(new Date());const t=sessions.find(s=>s.date===today);if(t)$('#attSes').value=t.sid}
+  const sid=$('#attSes').value;const show=$('#attShow').value;
+  if(!sid){$('#attGrid').innerHTML='';$('#attSum').textContent='';return}
+  let P=0,T=0;
+  $('#attGrid').innerHTML=centres.map(c=>{let ppl=records.filter(r=>eligible(r)&&dutiesOf(r).some(d=>d.sid===sid&&d.centre===c.code));if(!ppl.length)return '';
+    const pres=r=>(r.checkins||[]).find(x=>x.sid===sid);T+=ppl.length;P+=ppl.filter(pres).length;
+    const np=ppl.filter(pres).length;if(show==='absent')ppl=ppl.filter(r=>!pres(r));if(show==='present')ppl=ppl.filter(pres);
+    return `<div class="cbox"><div class="row" style="justify-content:space-between"><span class="code">${esc(c.code)}</span><span class="pill ${np===ppl.length&&np?'ok':'no'}">${np} arrived</span></div><div class="small" style="font-weight:700">${esc(c.name)}</div>
+      ${ppl.map(r=>{const p=pres(r);return `<div class="row small" style="margin-top:6px;flex-wrap:nowrap"><span style="flex:1">${p?'<span class="att-p">✓</span>':'<span class="att-a">○</span>'} ${esc(r.name)} <span class="muted">${esc(r.mobile||'')}</span></span>${p?`<span class="muted">${esc(fmtDT(p.at).slice(6))}</span>`:''}<button class="btn sm" data-att="${r.rid}">${p?'Undo':'Mark'}</button></div>`}).join('')}</div>`}).join('')||'<div class="empty">No duties in this shift.</div>';
+  $('#attSum').textContent=`${P} of ${T} arrived`;
+}
+$('#attSes').onchange=renderAttendance;$('#attShow').onchange=renderAttendance;
+$('#attGrid').addEventListener('click',async e=>{const b=e.target.closest('[data-att]');if(!b)return;const r=records.find(x=>x.rid===b.dataset.att);const sid=$('#attSes').value;const present=!(r.checkins||[]).some(x=>x.sid===sid);
+  try{const d=await apiFetch('/api/admin/record?rid='+encodeURIComponent(r.rid)+ex()+'&action=checkin',{method:'POST',body:JSON.stringify({sid,present})});r.checkins=d.checkins;renderAttendance()}catch(err){toast(err.message)}});
+async function refreshCheckins(){if(!store||store.kind!=='api')return;try{const d=await store.load();const m=new Map((d.recs||[]).map(x=>[x.rid,x]));records.forEach(r=>{const s=m.get(r.rid);if(s){r.checkins=s.checkins;r.cardAt=s.cardAt}});renderAttendance();renderOverview()}catch(e){}}
+$('#attRefresh').onclick=refreshCheckins;
+$('#chkPinBtn').onclick=()=>pinDialog(examId);
+$('#chkLinkBtn').onclick=()=>{const url=location.origin+'/checkin';showMsg(`<h3 style="margin-top:0">📲 Staff check-in</h3><p class="small">Give this link and the PIN to your check-in staff. On exam day they open it, enter the PIN once, then scan each videographer's card QR code with the phone camera (or the scanner on that page) and tap <b>Mark present</b>.</p>
+  <div class="linkbox"><input type="text" value="${esc(url)}" readonly><button class="btn" id="cpChk">Copy</button></div><div style="text-align:center;margin-top:12px" id="chkQr"></div>
+  <p class="small muted">Card QR codes link to this check-in page only when “QR code contains: Check-in link” is chosen in Card design → Back side. Reprint cards made before that.</p>`,[['Close']]);
+  const q=qrCanvas(url,400);q.style.width='170px';$('#chkQr').appendChild(q);$('#cpChk').onclick=()=>copyText(url)};
+
+/* ================= DIGITAL CARDS (online) ================= */
+$('#btnPublish').onclick=async()=>{
+  const people=records.filter(r=>selected.has(r.rid)&&eligible(r));
+  if(!people.length){toast('Select people first (step 1)');return}
+  const b=$('#btnPublish');b.disabled=true;let ok=0,bad=0;
+  try{await fontsReady;
+    for(const [i,r] of people.entries()){$('#dlNote').textContent=`Publishing digital cards… ${i+1}/${people.length}`;prog(i/people.length);
+      try{const ds=dutiesOf(r);const f=(await drawFront(r,ds)).toDataURL('image/jpeg',0.85);const bk=S.back?(await drawBack(r,ds)).toDataURL('image/jpeg',0.85):null;
+        const d=await apiFetch('/api/admin/cardimg?rid='+encodeURIComponent(r.rid)+ex(),{method:'POST',body:JSON.stringify({front:f,back:bk})});r.cardAt=d.cardAt;ok++}catch(e){bad++;console.error(e)}}
+  }finally{prog(null);b.disabled=false}
+  $('#dlNote').textContent=`${ok} digital cards published${bad?`, ${bad} failed`:''}. Send the links from the Messages tab ({card_link}).`;toast(`${ok} digital cards ready`);renderAll();
+};
+
+/* ================= REPORTS (canvas pages → PDF; supports Hindi) ================= */
+const PW=1240,PH=1754,PM=70;   // A4 at 150 dpi
+function newDoc(){return {pages:[],c:null,x:null,y:0}}
+function addPage(D){const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PW,PH);x.textBaseline='top';D.pages.push(c);D.c=c;D.x=x;D.y=PM;return x}
+function letterhead(D,opt={}){const x=D.x;const C=S.color||'#7a1f1f';
+  if(S.letterTop){setF(x,17,'600');x.fillStyle='#111';x.textAlign='left';const parts=S.letterTop.split('|');x.fillText((parts[0]||'').trim(),PM,D.y);x.textAlign='center';x.fillText((parts[1]||'').trim(),PW/2,D.y);x.textAlign='right';x.fillText((parts[2]||'').trim(),PW-PM,D.y);D.y+=30}
+  x.textAlign='center';x.fillStyle=C;fitText(x,S.org||'',PW-2*PM,opt.big?54:40,'800',20);x.fillText(S.org||'',PW/2,D.y);D.y+=opt.big?62:48;
+  if(S.subtitle){setF(x,22,'600');x.fillStyle='#222';x.fillText(S.subtitle,PW/2,D.y);D.y+=32}
+  x.strokeStyle=C;x.lineWidth=3;x.beginPath();x.moveTo(PM,D.y+4);x.lineTo(PW-PM,D.y+4);x.stroke();D.y+=22;x.textAlign='left'}
+function para(D,text,size=20,weight='500',gap=8){const x=D.x;setF(x,size,weight);x.fillStyle='#111';x.textAlign='left';
+  for(const line of wrap(x,text,PW-2*PM)){if(D.y+size*1.4>PH-PM)addPage(D),setF(x,size,weight);x.fillText(line,PM,D.y);D.y+=size*1.4}D.y+=gap}
+async function table(D,cols,rows,opt={}){
+  const x=D.x;const fs=opt.fs||17,pad=8;const W=PW-2*PM;const tw=cols.reduce((a,c)=>a+c.w,0);const ws=cols.map(c=>c.w/tw*W);
+  const drawHead=()=>{let cx=PM;setF(D.x,fs,'700');const hl=cols.map((c,i)=>wrap(D.x,c.t,ws[i]-pad*2).slice(0,2));const h=Math.max(...hl.map(l=>l.length))*fs*1.3+pad*2;D.x.fillStyle='#f1f1f1';D.x.fillRect(PM,D.y,W,h);D.x.strokeStyle='#999';D.x.lineWidth=1;
+    cols.forEach((c,i)=>{D.x.strokeRect(cx,D.y,ws[i],h);D.x.fillStyle='#111';hl[i].forEach((l,k)=>D.x.fillText(ellipsize(D.x,l,ws[i]-pad*2),cx+pad,D.y+pad+k*fs*1.3));cx+=ws[i]});D.y+=h};
+  drawHead();
+  for(const row of rows){
+    setF(D.x,fs,'500');
+    const cells=row.map((v,i)=>v&&v.img!==undefined?v:wrap(D.x,String(v??''),ws[i]-pad*2).slice(0,cols[i].max||4));
+    let h=Math.max(opt.rowH||0,...cells.map(c=>Array.isArray(c)?c.length*fs*1.3+pad*2:0));
+    if(D.y+h>PH-PM-30){addPage(D);if(opt.onNewPage)opt.onNewPage(D);drawHead();setF(D.x,fs,'500')}
+    let cx=PM;
+    for(const [i,c] of cells.entries()){D.x.strokeStyle='#999';D.x.lineWidth=1;D.x.strokeRect(cx,D.y,ws[i],h);
+      if(Array.isArray(c)){D.x.fillStyle='#111';c.forEach((l,k)=>D.x.fillText(l,cx+pad,D.y+pad+k*fs*1.3))}
+      else if(c.img){const im=await cachedImg(c.img);if(im){const ih=h-10,iw=Math.min(ws[i]-10,ih*0.8);D.x.drawImage(im,cx+(ws[i]-iw)/2,D.y+5,iw,ih)}}
+      cx+=ws[i]}
+    D.y+=h}
+  D.y+=16}
+function footer(D,text){D.pages.forEach((c,i)=>{const x=c.getContext('2d');x.textBaseline='top';setF(x,15,'500');x.fillStyle='#777';x.textAlign='left';x.fillText(text,PM,PH-PM+20);x.textAlign='right';x.fillText(`Page ${i+1} of ${D.pages.length}`,PW-PM,PH-PM+20)})}
+async function savePdf(D,name){const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});
+  D.pages.forEach((c,i)=>{if(i)doc.addPage();doc.addImage(c.toDataURL('image/jpeg',0.88),'JPEG',0,0,210,297)});return saveFile(name,doc.output('blob'))}
+function fillRepSes(){['#repSes1','#repSes2'].forEach(id=>{const el=$(id);const cur=el.value;el.innerHTML=(sessions.length?'<option value="">All dates &amp; shifts</option>':'<option value="">Exam day</option>')+sessions.map(se=>`<option value="${se.sid}">${esc(sesLabel(se,{time:true}))}</option>`).join('');el.value=sessions.some(s=>s.sid===cur)?cur:''})}
+const examTitle=()=>(API&&curExam()?curExam().name:'')||S.event||'';
+const repProg=p=>{const e=$('#repProg');e.style.display=p==null?'none':'block';e.firstElementChild.style.width=(p||0)*100+'%'};
+$('#repDuty').onclick=async()=>{
+  const want=$('#repSes1').value;const L=ses0().filter(se=>!want||se.sid===want);const withPhoto=$('#repPhotos').checked;
+  const groups=[];for(const se of L)for(const c of centres){const ppl=records.filter(r=>eligible(r)&&dutiesOf(r).some(d=>d.centre===c.code&&(!se.sid||d.sid===se.sid))).sort((a,b)=>String(a.name).localeCompare(b.name));if(ppl.length)groups.push({se,c,ppl})}
+  if(!groups.length){toast('No duties to print');return}
+  await fontsReady;const D=newDoc();repProg(0);
+  for(const [gi,g] of groups.entries()){addPage(D);letterhead(D);
+    const x=D.x;x.textAlign='center';setF(x,30,'800');x.fillStyle='#111';x.fillText('VIDEOGRAPHER DUTY SHEET',PW/2,D.y);D.y+=44;
+    setF(x,21,'600');x.fillText(examTitle(),PW/2,D.y);D.y+=36;x.textAlign='left';
+    const info=[['Centre',`${g.c.code} – ${g.c.name}`],['Address',g.c.address||''],['Centre in-charge',`${g.c.incharge||''}${g.c.mobile?'  ·  '+g.c.mobile:''}`],['Date & shift',g.se.sid?sesLabel(g.se,{time:true}):(S.eventDate||'')]];
+    for(const [k,v] of info){setF(x,20,'700');x.fillText(k+':',PM,D.y);setF(x,20,'500');x.fillText(ellipsize(x,v,PW-2*PM-230),PM+230,D.y);D.y+=32}
+    D.y+=10;
+    const cols=[{t:'S.No.',w:6},...(withPhoto?[{t:'Photo',w:10}]:[]),{t:'ID',w:11},{t:'Name',w:20},{t:"Father's name",w:18},{t:'Mobile',w:13},{t:'Signature (arrival)',w:13},{t:'Signature (leaving)',w:13}];
+    await table(D,cols,g.ppl.map((r,i)=>[i+1,...(withPhoto?[{img:r.photo||''}]:[]),r.id,r.name,r.father,r.mobile,'','']),{rowH:withPhoto?110:56,fs:17});
+    setF(x,18,'500');x.fillText('Total videographers: '+g.ppl.length,PM,D.y);D.y+=70;
+    x.textAlign='right';x.fillText('Signature of Centre Superintendent',PW-PM,D.y);x.textAlign='left';x.fillText('For '+(S.org||''),PM,D.y);
+    repProg((gi+1)/groups.length)}
+  footer(D,`${S.org||''} · ${examTitle()} · generated ${fmtDT(new Date().toISOString())}`);repProg(null);
+  await savePdf(D,`duty-sheets${want?'-'+(sessionOf(want)||{}).date:''}.pdf`);
+};
+$('#repAtt').onclick=async()=>{
+  const want=$('#repSes2').value;const L=ses0().filter(se=>!want||se.sid===want);
+  await fontsReady;const D=newDoc();let any=false;
+  for(const se of L){const rows=[];
+    for(const c of centres){records.filter(r=>eligible(r)&&dutiesOf(r).some(d=>d.centre===c.code&&(!se.sid||d.sid===se.sid))).sort((a,b)=>String(a.name).localeCompare(b.name))
+      .forEach(r=>{const p=(r.checkins||[]).find(x=>x.sid===se.sid);rows.push([rows.length+1,c.code,r.id,r.name,r.mobile,p?'Present  '+fmtDT(p.at).slice(6):(API&&sessions.length?'Absent':'')])})}
+    if(!rows.length)continue;any=true;addPage(D);letterhead(D);
+    const x=D.x;x.textAlign='center';setF(x,28,'800');x.fillStyle='#111';x.fillText('ATTENDANCE REGISTER – VIDEOGRAPHERS',PW/2,D.y);D.y+=42;setF(x,21,'600');x.fillText(`${examTitle()}${se.sid?' · '+sesLabel(se,{time:true}):''}`,PW/2,D.y);D.y+=40;x.textAlign='left';
+    const pres=rows.filter(r=>String(r[5]).startsWith('Present')).length;
+    await table(D,[{t:'S.No.',w:6},{t:'Centre',w:9},{t:'ID',w:12},{t:'Name',w:26},{t:'Mobile',w:14},{t:'Present / Absent',w:18}],rows,{rowH:48,fs:17});
+    setF(x,19,'600');x.fillText(`Total: ${rows.length}${API&&sessions.length?` · Present: ${pres} · Absent: ${rows.length-pres}`:''}`,PM,D.y)}
+  if(!any){toast('No duties to list');return}
+  footer(D,`${S.org||''} · ${examTitle()}`);await savePdf(D,'attendance-register.pdf');
+};
+$('#repLetter').onclick=()=>{
+  const today=new Date();const td=`${String(today.getDate()).padStart(2,'0')}/${String(today.getMonth()+1).padStart(2,'0')}/${today.getFullYear()}`;
+  const L=S.letter||{};
+  showMsg(`<h3 style="margin-top:0">✉️ Letter to the authority</h3>
+   <label class="f">Top line of letterhead (left | centre | right)</label><input type="text" id="lTop" value="${esc(S.letterTop||'')}" placeholder="GSTIN NO. 08XXXXX | SHREE | MOB: 9xxxxxxxxx">
+   <div class="fgrid"><div><label class="f">Date</label><input type="text" id="lDate" value="${esc(td)}"></div><div><label class="f">Who to include</label><select id="lWho"><option value="duty">Everyone with a duty</option><option value="sel">Selected people</option><option value="approved">All approved people</option></select></div></div>
+   <label class="f">To</label><textarea id="lTo" style="min-height:60px">${esc(L.to||'The Additional District Collector (Admin.),\nBikaner')}</textarea>
+   <label class="f">Subject</label><input type="text" id="lSub" value="${esc(L.sub||('Videographer List for the Exam '+(sessions[0]?fmtSesDate(sessions[0].date,'dmy'):'')))}">
+   <label class="f">Text before the list ({count} = number of people)</label><textarea id="lBody" style="min-height:70px">${esc(L.body||'We are providing herewith {count} Nos. Videographer List for your ready reference. Details are as follows:')}</textarea>
+   <label class="f">Signature line</label><input type="text" id="lSign" value="${esc(L.sign||('For '+(S.org||'')))}">`,
+   [['⬇ Download PDF',async()=>{
+     S.letterTop=$('#lTop').value.trim();S.letter={to:$('#lTo').value,sub:$('#lSub').value,body:$('#lBody').value,sign:$('#lSign').value};saveSettings();
+     const who=$('#lWho').value;let ppl=records.filter(eligible);
+     if(who==='duty')ppl=ppl.filter(r=>dutiesOf(r).length);if(who==='sel')ppl=ppl.filter(r=>selected.has(r.rid));if(who==='approved')ppl=ppl.filter(r=>!isNew(r));
+     ppl.sort((a,b)=>String(a.name).localeCompare(b.name));if(!ppl.length){toast('Nobody to list');return}
+     await fontsReady;const D=newDoc();addPage(D);letterhead(D,{big:true});const x=D.x;
+     setF(x,20,'700');x.fillStyle='#111';x.fillText('Date: '+$('#lDate').value,PM,D.y);D.y+=46;
+     para(D,'To,',20,'500',4);for(const l of S.letter.to.split('\n'))para(D,l,20,'500',0);D.y+=20;para(D,'Dear Sir,',20,'500',14);
+     para(D,'SUB: '+S.letter.sub,20,'700',14);para(D,S.letter.body.replace(/\{count\}/g,ppl.length),20,'500',12);
+     const dt=r=>dutiesOf(r).map(d=>{const se=sessionOf(d.sid);return (se?fmtSesDate(se.date,'dm')+' '+se.name+' – ':'')+d.centre}).join(', ');
+     await table(D,[{t:'S.No.',w:6},{t:'Name',w:17},{t:'Father name',w:15},{t:'Mobile No.',w:12},{t:'Address',w:22},{t:'Police Station',w:12},{t:'Duty',w:16,max:6}],
+       ppl.map((r,i)=>[i+1,r.name,r.father,r.mobile,r.address,r.policeStation,dt(r)]),{fs:15});
+     if(D.y>PH-PM-160)addPage(D);D.y+=40;setF(D.x,20,'700');D.x.textAlign='right';D.x.fillStyle='#111';D.x.fillText(S.letter.sign,PW-PM,D.y);D.y+=70;D.x.fillText('(Signature & Seal)',PW-PM,D.y);D.x.textAlign='left';
+     footer(D,S.contact||'');await savePdf(D,'letter-videographer-list.pdf')},'pri'],['Close']]);
+};
+
+/* ================= hooks ================= */
+function onRenderAll(){renderExamPick();renderOverview();renderMessages();renderAttendance();fillRepSes();if(records.some(r=>r.photo))setTimeout(hashPhotos,1500);
+  const pb=$('#btnPublish');if(pb)pb.textContent=`📱 Publish digital cards (${records.filter(r=>selected.has(r.rid)&&eligible(r)).length})`}
+function onShowView(v){if(v==='overview')renderOverview();if(v==='messages')renderMessages();if(v==='reports')fillRepSes();
+  clearInterval(attTimer);if(v==='attendance'){renderAttendance();attTimer=setInterval(()=>{if(document.visibilityState==='visible')refreshCheckins()},30000)}}
+
+/* ================= IN-APP HELP (low-effort guidance for the admin) ================= */
+(function addHelpCss(){const st=document.createElement('style');st.textContent=`
+.howto{background:var(--brand-soft);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:13.5px;line-height:1.55}
+.howto summary{cursor:pointer;font-weight:700;color:var(--brand);list-style:none}.howto summary::-webkit-details-marker{display:none}
+.howto summary:before{content:'💡 '}.howto ol{margin:8px 0 4px 18px;padding:0}.howto li{margin:3px 0}.howto .tip{color:var(--mute);font-size:12.5px;margin-top:4px}
+.gs{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:14px}
+.gs h3{margin:0 0 4px;font-size:16px}.gs .bar{height:6px;background:var(--line);border-radius:4px;margin:8px 0 10px;overflow:hidden}.gs .bar div{height:100%;background:var(--ok)}
+.gs ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.gs li{border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;font-size:13px}
+.gs li:hover{border-color:var(--brand)}.gs li b{display:block;font-size:13.5px}.gs li .ck{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;color:#fff}
+.gs li.done .ck{background:var(--ok);border-color:var(--ok)}.gs li.done{opacity:.7}
+`;document.head.appendChild(st)})();
+const HELP={
+  overview:{t:'What is this page?',s:['These boxes show where things stand: how many registered, waiting for review, with a duty, printed, etc. Click <b>To review</b> to jump straight to the people waiting.','<b>Duty coverage</b>: green = centre has enough people for that shift, orange = some missing, red = nobody yet. Click “auto-assign the rest” to fill gaps.','The getting-started list above ticks itself as you finish each step.']},
+  quick:{t:'How to print cards (3 steps)',s:['<b>Pick people</b>: tap “Everyone with a centre”, or tap one or more centre boxes, or search one person. With shifts, first choose the date &amp; shift.','<b>Check</b> the card previews. Hover a card and press ✕ to leave someone out.','<b>Print</b>: “Print cards” opens the PDF – print at 100% / Actual size. Or “Save as PDF”.','<span class="api-inline">Online: <b>More options → Publish digital cards</b> puts each person\'s card on their phone link (send it from Messages).</span>'],tip:'Rejected people are never printed. Printed people are marked “Issued”; after that they can no longer change their own details.'},
+  records:{t:'How to review and assign people',s:['People who register through your link appear with <span class="pill new">NEW</span>. Corrected ones show <span class="pill warn">EDITED</span>. Use the filter “New &amp; edited” to see only them.','Click <b>Edit</b> to check details and photo, then press <b>✓ Approve</b> or <b>✗ Reject…</b> (the person sees your reason and can fix it).','To give a duty: choose the <b>Date &amp; shift</b> at the top, then pick a centre in each person\'s row – or tick several people and use “Assign selected to”.','<span class="pill warn">check</span> means something looks wrong (same mobile/Aadhaar/name, or same photo). Hover it to see why.'],tip:'Faster: Centres &amp; shifts → ⚡ Auto-assign fills all duties for you.'},
+  centres:{t:'How to set up centres and shifts',s:['<b>Dates &amp; shifts</b>: press “Add a day (2 shifts)” for each exam day. Change times in the table.','<b>Centres</b>: “Add centre”, or “Import centre list” from Excel (columns: Code, Institution name, Address, In-charge, Mobile).','On each centre press <b>Edit</b> and set “Videographers needed per shift”.','Press <b>⚡ Auto-assign</b> → Preview → Apply. It fills every centre fairly and keeps a person at one centre for the whole day. You can still change anyone by hand afterwards.'],tip:'New exam with different centres? Use ⚙ Exams → New exam (online) or “Remove all centres”.'},
+  messages:{t:'How to send duty details on WhatsApp',s:['Check the message on the left – <code>{name}</code>, <code>{duties}</code> etc. are filled in automatically for each person.','Press the green <b>WhatsApp</b> button next to a person (or <b>▶ Send next</b>). WhatsApp opens with the message ready – just press Send.','The person is marked “sent”, so “Not sent yet” shows only who is left.','Day before the exam: choose “Day-before reminder”, set the list to “Everyone with a duty”, and send again.'],tip:'Online: add {card_link} so each person gets their digital ID card on the phone (publish cards first in Print cards → More options).'},
+  attendance:{t:'How check-in works on exam day',s:['Press <b>🔑 Set staff PIN</b> once for this exam (or “Generate random PIN”).','Press <b>📲 Staff check-in link</b> and send that link + PIN to your staff at each centre.','Staff open the link, type the PIN once, then scan each videographer\'s card QR and tap <b>Mark present</b>.','This page updates every 30 seconds. You can also press <b>Mark</b> yourself for anyone.'],tip:'QR check-in needs cards printed with “QR code contains: Check-in link” (Card design → Back side) – that is the default online.'},
+  reports:{t:'Ready-made PDFs',s:['<b>Centre duty sheets</b>: one page per centre and shift with photos and signature columns – send to each centre in-charge.','<b>Attendance register</b>: list per shift with Present/Absent (filled in automatically if QR check-in was used).','<b>Letter to the authority</b>: your letterhead + covering letter + full list – edit To, Subject and text, then download.']},
+  design:{t:'How to design the card',s:['Start with <b>Card size</b> (pick a preset) and <b>Print sheet</b> (how many cards per page – the sheet preview on the right shows the layout).','Use <b>Text size</b> sliders if something is too big or small, and <b>Text on the card</b> to change any wording.','Choose what appears on the front under <b>Front side details</b>, and the date/shift style under <b>Dates &amp; shifts on the card</b>.','Happy with it? Press <b>💾 Save design</b> at the top to keep it for future exams.'],tip:'Everything saves automatically. The preview on the right shows exactly what will print.'},
+};
+function helpBox(v){const h=HELP[v];if(!h)return '';let open=true;try{open=localStorage.getItem('jv-help-'+v)!=='closed'}catch(e){}
+  return `<details class="howto" data-help="${v}" ${open?'open':''}><summary>${h.t}</summary><ol>${h.s.map(x=>`<li>${x}</li>`).join('')}</ol>${h.tip?`<div class="tip">Tip: ${h.tip}</div>`:''}</details>`}
+Object.keys(HELP).forEach(v=>{const sec=$('#v-'+v);if(!sec)return;sec.insertAdjacentHTML('afterbegin',helpBox(v))});
+document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('howto')){try{localStorage.setItem('jv-help-'+d.dataset.help,d.open?'open':'closed')}catch(_){}}},true);
+if(!API)document.querySelectorAll('.api-inline').forEach(x=>x.remove());
+/* getting-started checklist on Overview */
+$('#v-overview').insertAdjacentHTML('afterbegin','<div class="gs" id="gs"></div>');
+function renderGetStarted(){
+  const el=$('#gs');if(!el)return;
+  const steps=[
+    ...(API?[['Share the registration link','People register themselves with photo','share',records.some(r=>r.source==='self')]]:[['Add people','Import Excel or add people one by one','records',records.length>0]]),
+    ['Review new registrations','Approve or reject each person','new',records.length>0&&!records.some(isNew)],
+    ['Add exam dates & shifts','Centres & shifts → Add a day','centres',sessions.length>0],
+    ['Add exam centres','With how many people each needs','centres',centres.length>0],
+    ['Assign duties','⚡ Auto-assign does it in one click','auto',records.some(r=>dutiesOf(r).length)],
+    ['Design the card','Size, text, colours – then Save design','design',(S.savedDesigns||[]).length>0],
+    ['Print the cards','Print cards → pick → Print','quick',records.some(r=>r.issuedAt)],
+    ...(API?[['Publish digital cards','Print cards → More options','quick',records.some(r=>r.cardAt)]]:[]),
+    ['Send duty messages','Messages → WhatsApp','messages',records.some(r=>r.sentAt)],
+    ...(API?[['Set the check-in PIN','For QR attendance on exam day','attendance',!!(curExam()&&curExam().hasPin)]]:[]),
+    ['Download duty sheets & letter','Reports → PDFs','reports',!!S.letter],
+  ];
+  const done=steps.filter(s=>s[3]).length;
+  let hidden=false;try{hidden=localStorage.getItem('jv-gs-hide')==='1'}catch(e){}
+  if(hidden){el.innerHTML=`<a href="#" id="gsShow" class="small">Show the getting-started checklist (${done}/${steps.length} done)</a>`;$('#gsShow').onclick=e=>{e.preventDefault();try{localStorage.removeItem('jv-gs-hide')}catch(_){}renderGetStarted()};return}
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><h3>Getting started – ${done} of ${steps.length} done</h3><a href="#" id="gsHide" class="small">Hide</a></div>
+    <div class="small muted">Follow the steps in order. Click a step to go there. Steps tick themselves when done.</div><div class="bar"><div style="width:${Math.round(done/steps.length*100)}%"></div></div>
+    <ol>${steps.map(([t,d,go,ok],i)=>`<li class="${ok?'done':''}" data-go="${go}"><span class="ck">${ok?'✓':i+1}</span><span><b>${t}</b>${d}</span></li>`).join('')}</ol>`;
+  $('#gsHide').onclick=e=>{e.preventDefault();try{localStorage.setItem('jv-gs-hide','1')}catch(_){}renderGetStarted()};
+  el.querySelector('ol').onclick=e=>{const li=e.target.closest('[data-go]');if(!li)return;const g=li.dataset.go;
+    if(g==='share')$('#btnShare').click();else if(g==='new'){$('#filter').value=records.some(isNew)?'new':'all';showView('records');renderTable()}else if(g==='auto'){showView('centres');$('#btnAuto').click()}else showView(g)};
+}
+const _ovPrev=renderOverview;renderOverview=function(){renderGetStarted();_ovPrev()};
+/* plain-language tooltips on buttons */
+const TIPS={btnImport:'Load people from an Excel/CSV file',btnPhotos:'Upload many photos at once – matched by file name (mobile, ID or name)',btnAdd:'Add one person by hand',btnExport:'Download everything as an Excel file (backup)',
+  selAssigned:'Tick everyone who has a duty',bulkCentre:'Give all ticked people this centre for the chosen date & shift',btnAuto:'Fill all duties automatically – you see a preview first',
+  btnShare:'Copy / share the registration link, open or close registration',btnRefresh:'Check for new registrations and corrections now',btnAudit:'Who did what – logins, approvals, deletions, check-ins',
+  examMgr:'Create, switch, archive exams and set the check-in PIN',btnPublish:'Put the selected people\'s cards on their phone links',btnPrint:'Opens the print-ready PDF',btnPDF:'Download the print-ready PDF',btnList:'Excel list of who is at which centre in which shift'};
+Object.entries(TIPS).forEach(([id,t])=>{const el=document.getElementById(id);if(el&&!el.title)el.title=t});
+
+if(API){showView('overview')}
+
 </script>
 </body>
 </html>

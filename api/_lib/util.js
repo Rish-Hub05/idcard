@@ -1,11 +1,15 @@
 import crypto from 'node:crypto';
 import { v2 as cloudinary } from 'cloudinary';
+import { getDb } from './db.js';
 
-/* ---------- responses ---------- */
+/* =========================================================================
+   Responses
+   ========================================================================= */
 export function send(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.end(JSON.stringify(body));
 }
 export const ok = (res, body = { ok: true }) => send(res, 200, body);
@@ -21,61 +25,191 @@ export async function body(req) {
   if (typeof req.body === 'string') { try { return JSON.parse(req.body); } catch { return {}; } }
   return {};
 }
+export const clientIp = (req) => (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || 'x';
 
-/* ---------- admin session (signed cookie) ---------- */
-const COOKIE = 'jv_admin';
-const secret = () => {
+/* =========================================================================
+   Keys
+   ========================================================================= */
+function sessionSecret() {
   const s = process.env.SESSION_SECRET;
   if (!s || s.length < 16) throw new Error('SESSION_SECRET must be set (16+ characters)');
   return s;
-};
-const sign = (data) => crypto.createHmac('sha256', secret()).update(data).digest('base64url');
-
-export function makeSessionCookie(days = 7) {
-  const exp = Date.now() + days * 864e5;
-  const payload = Buffer.from(JSON.stringify({ exp })).toString('base64url');
-  const token = payload + '.' + sign(payload);
-  const secure = process.env.NODE_ENV === 'production' || process.env.VERCEL ? '; Secure' : '';
-  return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${secure}`;
 }
-export const clearSessionCookie = () => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+let _dataKey = null;
+function dataKey() {
+  if (_dataKey) return _dataKey;
+  const raw = process.env.DATA_KEY;
+  if (raw) {
+    const k = /^[0-9a-f]{64}$/i.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
+    if (k.length !== 32) throw new Error('DATA_KEY must be 32 bytes (64 hex characters)');
+    _dataKey = k;
+  } else {
+    // Fallback so existing deployments keep working; set DATA_KEY for production.
+    _dataKey = crypto.createHash('sha256').update('jv-data-key:' + sessionSecret()).digest();
+  }
+  return _dataKey;
+}
+const sign = (data) => crypto.createHmac('sha256', sessionSecret()).update(data).digest('base64url');
+const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-export function isAdmin(req) {
-  const raw = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='));
-  if (!raw) return false;
-  const [payload, sig] = raw.slice(COOKIE.length + 1).split('.');
-  if (!payload || !sig) return false;
-  const expect = sign(payload);
-  if (expect.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(expect), Buffer.from(sig))) return false;
-  try { return JSON.parse(Buffer.from(payload, 'base64url').toString()).exp > Date.now(); } catch { return false; }
+/* =========================================================================
+   Aadhaar: encrypted at rest (AES-256-GCM) + keyed hash for duplicate checks
+   ========================================================================= */
+export function encrypt(plain) {
+  if (!plain) return '';
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', dataKey(), iv);
+  const ct = Buffer.concat([c.update(String(plain), 'utf8'), c.final()]);
+  return 'v1:' + Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64');
+}
+export function decrypt(enc) {
+  if (!enc || !String(enc).startsWith('v1:')) return '';
+  try {
+    const buf = Buffer.from(String(enc).slice(3), 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', dataKey(), buf.subarray(0, 12));
+    d.setAuthTag(buf.subarray(12, 28));
+    return Buffer.concat([d.update(buf.subarray(28)), d.final()]).toString('utf8');
+  } catch { return ''; }
+}
+export const aadhaarHash = (a) => crypto.createHmac('sha256', dataKey()).update('aadhaar:' + a).digest('hex');
+/** Puts Aadhaar fields on a person doc from a plain number (never stores the plain number). */
+export function setAadhaar(doc, plain) {
+  delete doc.aadhaar;
+  if (!plain) { doc.aadhaarEnc = ''; doc.aadhaarHash = ''; doc.aadhaarLast4 = ''; return doc; }
+  doc.aadhaarEnc = encrypt(plain);
+  doc.aadhaarHash = aadhaarHash(plain);
+  doc.aadhaarLast4 = plain.slice(-4);
+  return doc;
+}
+/** Stops the app from mixing data encrypted with two different keys (e.g. if DATA_KEY is added or changed later). */
+export async function ensureKeyMatches() {
+  const db = await getDb();
+  const fp = crypto.createHmac('sha256', dataKey()).update('key-fingerprint').digest('hex').slice(0, 16);
+  const doc = await db.collection('meta').findOne({ _id: 'keycheck' });
+  if (!doc) { await db.collection('meta').updateOne({ _id: 'keycheck' }, { $set: { value: fp } }, { upsert: true }); return; }
+  if (doc.value !== fp) throw new Error('DATA_KEY does not match the key used for existing data. Restore the previous DATA_KEY in Vercel and redeploy.');
+}
+export const readAadhaar = (p) => (p.aadhaarEnc ? decrypt(p.aadhaarEnc) : (p.aadhaar || ''));
+
+/* =========================================================================
+   Rate limiting + lockouts (stored in MongoDB so they work across instances)
+   ========================================================================= */
+export async function rateLimited(req, key, max, windowMs, ipBound = true) {
+  try {
+    const db = await getDb();
+    const bucket = Math.floor(Date.now() / windowMs);
+    const id = `${key}:${ipBound ? clientIp(req) : 'all'}:${bucket}`;
+    const r = await db.collection('ratelimits').findOneAndUpdate(
+      { _id: id },
+      { $inc: { n: 1 }, $setOnInsert: { expireAt: new Date((bucket + 1) * windowMs + 60000) } },
+      { upsert: true, returnDocument: 'after' }
+    );
+    const n = (r && (r.n ?? r.value?.n)) || 1;
+    return n > max;
+  } catch (e) {
+    console.error('ratelimit', e.message);
+    return false;
+  }
+}
+
+/* =========================================================================
+   Audit log
+   ========================================================================= */
+export async function audit(req, action, detail = {}) {
+  try {
+    const db = await getDb();
+    await db.collection('audit').insertOne({ at: new Date().toISOString(), action, ip: clientIp(req), ua: String(req.headers['user-agent'] || '').slice(0, 120), ...detail });
+  } catch (e) { console.error('audit', e.message); }
+}
+
+/* =========================================================================
+   Admin session (signed, HttpOnly, SameSite=Strict) + CSRF guard
+   ========================================================================= */
+const ADMIN_COOKIE = 'jv_admin';
+const isProd = () => !!(process.env.VERCEL || process.env.NODE_ENV === 'production');
+function cookie(name, value, maxAge, sameSite = 'Strict') {
+  return `${name}=${value}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=${maxAge}${isProd() ? '; Secure' : ''}`;
+}
+function readCookie(req, name) {
+  const raw = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(name + '='));
+  return raw ? raw.slice(name.length + 1) : '';
+}
+function makeSigned(payload) {
+  const p = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  return p + '.' + sign('c:' + p);
+}
+function readSigned(tok) {
+  const [p, sig] = String(tok || '').split('.');
+  if (!p || !sig || !safeEq(sign('c:' + p), sig)) return null;
+  try { const d = JSON.parse(Buffer.from(p, 'base64url').toString()); return d.exp > Date.now() ? d : null; } catch { return null; }
+}
+export const makeAdminCookie = (hours = 12) => cookie(ADMIN_COOKIE, makeSigned({ a: 1, exp: Date.now() + hours * 36e5 }), hours * 3600);
+export const clearAdminCookie = () => cookie(ADMIN_COOKIE, '', 0);
+export const isAdmin = (req) => !!readSigned(readCookie(req, ADMIN_COOKIE))?.a;
+
+/** Blocks cross-site requests: state-changing calls must carry our header and come from our own origin. */
+export function sameOrigin(req) {
+  if (req.method === 'GET' || req.method === 'HEAD') return true;
+  if (req.headers['x-jv'] !== '1') return false;
+  const origin = req.headers.origin;
+  if (origin) {
+    try { if (new URL(origin).host !== req.headers.host) return false; } catch { return false; }
+  }
+  return true;
 }
 export function requireAdmin(req, res) {
+  if (!sameOrigin(req)) { fail(res, 403, 'Blocked request'); return false; }
   if (isAdmin(req)) return true;
   fail(res, 401, 'Not logged in');
   return false;
 }
 export function passwordMatches(input) {
   const real = process.env.ADMIN_PASSWORD || '';
-  if (!real) throw new Error('ADMIN_PASSWORD is not set');
+  if (real.length < 8) throw new Error('ADMIN_PASSWORD is not set or shorter than 8 characters');
   const a = crypto.createHash('sha256').update(String(input || '')).digest();
   const b = crypto.createHash('sha256').update(real).digest();
   return crypto.timingSafeEqual(a, b);
 }
 
-/* ---------- best-effort rate limit (per warm instance) ---------- */
-const hits = new Map();
-export function rateLimited(req, key, max, windowMs) {
-  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || 'x';
-  const k = key + ':' + ip, now = Date.now();
-  const arr = (hits.get(k) || []).filter((t) => now - t < windowMs);
-  arr.push(now); hits.set(k, arr);
-  return arr.length > max;
+/* ---------- check-in staff session (per exam, PIN based) ---------- */
+const CHK_COOKIE = 'jv_chk';
+export const makeCheckerCookie = (examId, hours = 18) => cookie(CHK_COOKIE, makeSigned({ e: examId, exp: Date.now() + hours * 36e5 }), hours * 3600, 'Lax');
+export const clearCheckerCookie = () => cookie(CHK_COOKIE, '', 0, 'Lax');
+export const checkerExam = (req) => readSigned(readCookie(req, CHK_COOKIE))?.e || null;
+
+export function hashPin(pin) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return salt + ':' + crypto.scryptSync(String(pin), salt, 32).toString('hex');
+}
+export function pinMatches(pin, stored) {
+  if (!stored || !pin) return false;
+  const [salt, h] = String(stored).split(':');
+  const got = crypto.scryptSync(String(pin), salt, 32).toString('hex');
+  return safeEq(got, h);
 }
 
-/* ---------- validation ---------- */
-export const clean = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+/* =========================================================================
+   Personal links (edit / digital card / check-in). Signed + revocable via tokenVer.
+   ========================================================================= */
+export function makeToken(kind, rid, ver = 0, examId = '') {
+  const p = Buffer.from(JSON.stringify([kind, rid, ver, examId])).toString('base64url');
+  return p + '.' + sign('t:' + p).slice(0, 24);
+}
+export function readToken(tok, kind) {
+  const [p, sig] = String(tok || '').split('.');
+  if (!p || !sig || !safeEq(sign('t:' + p).slice(0, 24), sig)) return null;
+  try {
+    const [k, rid, ver, examId] = JSON.parse(Buffer.from(p, 'base64url').toString());
+    return k === kind ? { rid, ver, examId } : null;
+  } catch { return null; }
+}
+export const tokenValidFor = (t, person) => !!t && !!person && (person.tokenVer || 0) === t.ver;
+
+/* =========================================================================
+   Validation
+   ========================================================================= */
+export const clean = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 export const digits = (v) => String(v ?? '').replace(/\D/g, '');
-// Verhoeff checksum — every valid Aadhaar number passes it
 const vD = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
 const vP = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
 export function validAadhaar(a) {
@@ -85,60 +219,9 @@ export function validAadhaar(a) {
   return c === 0;
 }
 export const validMobile = (m) => /^[6-9]\d{9}$/.test(m);
-
-/* ---------- Cloudinary ---------- */
-let cloudReady = false;
-function cloudInit() {
-  if (cloudReady) return;
-  if (!process.env.CLOUDINARY_URL) {
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
-    });
-  }
-  cloudinary.config({ secure: true });
-  cloudReady = true;
-}
-const PHOTO_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-export function checkPhotoDataUrl(d, maxBytes = 4 * 1024 * 1024) {
-  if (typeof d !== 'string' || !PHOTO_RE.test(d)) return 'Photo must be a JPG, PNG or WEBP image';
-  if ((d.length * 3) / 4 > maxBytes) return 'Photo is too large';
-  return null;
-}
-export async function uploadPhoto(dataUrl, sub = 'people') {
-  if (process.env.CLOUDINARY_MOCK) return { url: dataUrl, publicId: 'mock_' + Date.now() };
-  cloudInit();
-  const r = await cloudinary.uploader.upload(dataUrl, {
-    folder: `${process.env.CLOUDINARY_FOLDER || 'idcard'}/${sub}`,
-    resource_type: 'image',
-    format: 'jpg',
-    transformation: [{ width: 720, height: 900, crop: 'fill', gravity: 'face', quality: 'auto:good' }],
-  });
-  return { url: r.secure_url, publicId: r.public_id };
-}
-export async function deletePhoto(publicId) {
-  if (!publicId || process.env.CLOUDINARY_MOCK) return;
-  try { cloudInit(); await cloudinary.uploader.destroy(publicId, { invalidate: true }); } catch (e) { console.error('cloudinary destroy', e?.message); }
-}
-
-/* ---------- self-service edit link (signed, no expiry; edits stop once the card is printed) ---------- */
-export function makeEditToken(rid) {
-  const p = Buffer.from(String(rid)).toString('base64url');
-  return p + '.' + sign('edit:' + p).slice(0, 22);
-}
-export function readEditToken(t) {
-  const [p, sig] = String(t || '').split('.');
-  if (!p || !sig) return null;
-  const expect = sign('edit:' + p).slice(0, 22);
-  if (expect.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(expect), Buffer.from(sig))) return null;
-  return Buffer.from(p, 'base64url').toString();
-}
-
-/* ---------- shared validation for registration + self-edit ---------- */
 const GENDERS = ['Male', 'Female', 'Other'];
 const BLOOD = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-export function validatePerson(b, { requirePhoto = true } = {}) {
+export function validatePerson(b, { requirePhoto = true, requireAadhaar = true } = {}) {
   const errors = {};
   const r = {
     name: clean(b.name, 80).toUpperCase(),
@@ -155,7 +238,7 @@ export function validatePerson(b, { requirePhoto = true } = {}) {
   if (r.name.length < 2) errors.name = 'Enter your full name';
   if (r.father.length < 2) errors.father = "Enter your father's name";
   if (!validMobile(r.mobile)) errors.mobile = 'Enter a valid 10-digit mobile number';
-  if (!validAadhaar(r.aadhaar)) errors.aadhaar = 'Enter a valid 12-digit Aadhaar number';
+  if (requireAadhaar && !validAadhaar(r.aadhaar)) errors.aadhaar = 'Enter a valid 12-digit Aadhaar number';
   if (!GENDERS.includes(r.gender)) errors.gender = 'Choose gender';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.dob)) errors.dob = 'Enter date of birth';
   else {
@@ -171,3 +254,50 @@ export function validatePerson(b, { requirePhoto = true } = {}) {
   if (b.consent !== true) errors.consent = 'Please tick the consent box';
   return { r, errors };
 }
+
+/* =========================================================================
+   Cloudinary (private "authenticated" images, delivered by signed URL)
+   ========================================================================= */
+let cloudReady = false;
+function cloudInit() {
+  if (cloudReady) return;
+  if (!process.env.CLOUDINARY_URL) {
+    cloudinary.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET });
+  }
+  cloudinary.config({ secure: true });
+  cloudReady = true;
+}
+const IMG_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+export function checkPhotoDataUrl(d, maxBytes = 4 * 1024 * 1024) {
+  if (typeof d !== 'string' || !IMG_RE.test(d)) return 'Photo must be a JPG, PNG or WEBP image';
+  if ((d.length * 3) / 4 > maxBytes) return 'Photo is too large';
+  return null;
+}
+const mockStore = new Map();
+export async function uploadImage(dataUrl, sub, { face = false } = {}) {
+  if (process.env.CLOUDINARY_MOCK) { const id = 'mock/' + sub + '/' + crypto.randomBytes(6).toString('hex'); mockStore.set(id, dataUrl); return { publicId: id, type: 'authenticated' }; }
+  cloudInit();
+  const r = await cloudinary.uploader.upload(dataUrl, {
+    folder: `${process.env.CLOUDINARY_FOLDER || 'idcard'}/${sub}`,
+    resource_type: 'image',
+    type: 'authenticated',
+    format: 'jpg',
+    transformation: face ? [{ width: 720, height: 900, crop: 'fill', gravity: 'face', quality: 'auto:good' }] : [{ quality: 'auto:good' }],
+  });
+  return { publicId: r.public_id, type: 'authenticated' };
+}
+/** URL for a stored image. Private images get a signed URL; old public uploads keep their stored URL. */
+export function imageUrl(publicId, type, legacyUrl) {
+  if (!publicId) return legacyUrl || null;
+  if (type !== 'authenticated') return legacyUrl || null;
+  if (process.env.CLOUDINARY_MOCK) return mockStore.get(publicId) || null;
+  cloudInit();
+  return cloudinary.url(publicId, { type: 'authenticated', sign_url: true, secure: true, format: 'jpg' });
+}
+export async function deleteImage(publicId, type) {
+  if (!publicId) return;
+  if (process.env.CLOUDINARY_MOCK) { mockStore.delete(publicId); return; }
+  try { cloudInit(); await cloudinary.uploader.destroy(publicId, { invalidate: true, type: type === 'authenticated' ? 'authenticated' : 'upload' }); }
+  catch (e) { console.error('cloudinary destroy', e?.message); }
+}
+export const personPhotoUrl = (p) => imageUrl(p.photoPublicId, p.photoType, p.photo);

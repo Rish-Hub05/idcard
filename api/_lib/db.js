@@ -19,8 +19,13 @@ export async function getDb() {
   if (!indexesReady) {
     indexesReady = Promise.all([
       db.collection('people').createIndex({ rid: 1 }, { unique: true }),
-      db.collection('people').createIndex({ aadhaar: 1 }),
+      db.collection('people').createIndex({ aadhaarHash: 1 }),
+      db.collection('people').createIndex({ id: 1 }),
       db.collection('people').createIndex({ order: 1 }),
+      db.collection('assign').createIndex({ examId: 1 }),
+      db.collection('assign').createIndex({ rid: 1 }),
+      db.collection('ratelimits').createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
+      db.collection('audit').createIndex({ at: -1 }),
     ]).catch((e) => { indexesReady = null; console.error('index error', e); });
   }
   return db;
@@ -28,6 +33,8 @@ export async function getDb() {
 
 export const people = async () => (await getDb()).collection('people');
 export const meta = async () => (await getDb()).collection('meta');
+export const assigns = async () => (await getDb()).collection('assign');
+export const exams = async () => (await getDb()).collection('exams');
 
 export async function getMeta(id, fallback = null) {
   const doc = await (await meta()).findOne({ _id: id });

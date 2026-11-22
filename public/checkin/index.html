@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Check-in</title>
+<style>
+:root{--c:#7a1f1f;--ink:#14171c;--mute:#667085;--line:#dfe3ea;--bg:#f4f5f7;--ok:#12805c;--err:#c0312b;--warn:#b54708}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+.top{background:var(--c);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}
+.top b{font-size:18px}.top .ex{font-size:13px;opacity:.85}.top button{margin-left:auto;background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:8px 10px;font:inherit;font-size:13px}
+main{max-width:520px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+input{width:100%;font:inherit;font-size:18px;padding:13px;border:1.5px solid var(--line);border-radius:10px}
+.go{width:100%;border:0;background:var(--c);color:#fff;font:inherit;font-size:18px;font-weight:700;padding:15px;border-radius:12px;margin-top:10px}
+.go.alt{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.go.ok{background:var(--ok)}
+.err{color:var(--err);margin-top:8px;min-height:20px}
+video{width:100%;border-radius:12px;background:#000;aspect-ratio:1/1;object-fit:cover}
+.person{display:flex;gap:14px;align-items:center}
+.person img{width:96px;height:120px;object-fit:cover;border-radius:10px;background:#eee}
+.person h2{margin:0;font-size:22px}
+.duty{border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.duty.now{border-color:var(--c)}
+.duty .when{font-weight:700}.duty .where{color:var(--mute);font-size:14px;margin:4px 0 8px}
+.done{color:var(--ok);font-weight:800;font-size:18px}
+.big{font-size:56px;text-align:center}
+.banner{border-radius:10px;padding:12px;font-weight:700;margin-top:10px}
+.banner.bad{background:#fdecea;color:var(--err)}
+.res button{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:6px;font:inherit}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="top"><div><b>Videographer check-in</b><div class="ex" id="exName"></div></div><button id="logout" hidden>Log out</button></div>
+<main>
+  <div id="login" class="card" hidden>
+    <h2 style="margin-top:0">Staff login</h2>
+    <p style="color:var(--mute);font-size:14px">Enter the check-in PIN given by the organiser.</p>
+    <form id="pinF"><input id="pin" type="password" inputmode="numeric" autocomplete="one-time-code" placeholder="PIN" maxlength="10"><button class="go">Start check-in</button></form>
+    <div class="err" id="loginErr"></div>
+  </div>
+
+  <div id="home" hidden>
+    <div class="card">
+      <button class="go" id="scanBtn">📷 Scan ID card QR</button>
+      <div id="scanBox" hidden style="margin-top:12px"><video id="vid" playsinline muted></video><button class="go alt" id="stopScan">Stop camera</button></div>
+      <p id="noScan" hidden style="color:var(--mute);font-size:14px">This phone's browser can't scan here. Open your phone's <b>Camera app</b> and point it at the card's QR code – it opens this page with the person's details.</p>
+      <div style="margin-top:14px"><input id="q" placeholder="Or search by ID, name or last 4 digits of mobile" autocomplete="off"></div>
+      <div class="res" id="res"></div>
+    </div>
+    <div class="card"><b>Today so far</b><div id="sum" style="margin-top:8px"></div></div>
+  </div>
+
+  <div id="person" hidden>
+    <div class="card">
+      <div class="person"><img id="pPhoto" alt=""><div><h2 id="pName"></h2><div style="color:var(--mute)" id="pMeta"></div></div></div>
+      <div id="pWarn"></div>
+      <div id="pDuties"></div>
+    </div>
+    <button class="go" id="next">Scan next card</button>
+  </div>
+  <div class="err" id="err"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(body){const r=await fetch('/api/checkin',{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'Error');e.status=r.status;throw e}return d}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fd=d=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return d||'';const [y,m,dd]=d.split('-');return `${+dd} ${MON[+m-1]}`};
+const ft=t=>{if(!t)return '';const [h,m]=t.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`};
+const today=()=>{const n=new Date();return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`};
+let token=new URLSearchParams(location.search).get('t');
+function show(id){['login','home','person'].forEach(x=>$('#'+x).hidden=x!==id);$('#err').textContent=''}
+async function start(){
+  try{const w=await api({action:'whoami'});$('#exName').textContent=w.exam;$('#logout').hidden=false;
+    if(token)await lookup(token);else{show('home');summary()}}
+  catch(e){if(e.status===401){show('login');setTimeout(()=>$('#pin').focus(),50)}else $('#err').textContent=e.message}
+}
+$('#pinF').onsubmit=async e=>{e.preventDefault();$('#loginErr').textContent='';try{const d=await api({action:'login',pin:$('#pin').value});$('#pin').value='';start()}catch(err){$('#loginErr').textContent=err.message}};
+$('#logout').onclick=async()=>{await api({action:'logout'}).catch(()=>{});location.href='/checkin'};
+async function summary(){try{const d=await api({action:'summary'});const t=today();
+  $('#sum').innerHTML=d.rows.length?'<table>'+d.rows.map(r=>`<tr style="${r.date===t?'font-weight:700':''}"><td>${esc(fd(r.date))} · ${esc(r.shift)}</td><td>${esc(ft(r.start))}</td><td style="text-align:right">${r.present} / ${r.expected}</td></tr>`).join('')+'</table>':'No shifts set up.'}catch(e){}}
+async function lookup(t){
+  try{const d=await api({action:'lookup',t});token=t;history.replaceState(null,'','/checkin?t='+encodeURIComponent(t));render(d);show('person')}
+  catch(e){if(e.status===401){show('login');return}show('home');$('#err').textContent=e.message;token=null;history.replaceState(null,'','/checkin')}
+}
+function render(d){
+  const p=d.person;$('#pPhoto').src=p.photo||'';$('#pName').textContent=p.name;$('#pMeta').innerHTML=`${esc(p.id)}<br>S/o ${esc(p.father||'')}<br>Mob ${esc(p.mobile)}`;
+  let warn='';if(p.status==='rejected')warn='<div class="banner bad">⚠ This registration was REJECTED – do not allow duty.</div>';
+  if(!d.duties.length)warn+='<div class="banner bad">⚠ NOT ON DUTY in this exam.</div>';
+  $('#pWarn').innerHTML=warn;
+  const t=today();const now=new Date();const mins=now.getHours()*60+now.getMinutes();
+  const isNow=x=>{if(x.date!==t)return false;if(!x.start)return true;const [h,m]=x.start.split(':').map(Number);const [eh,em]=(x.end||'23:59').split(':').map(Number);return mins>=h*60+m-150&&mins<=eh*60+em};
+  $('#pDuties').innerHTML=d.duties.map(x=>{const c=d.checkins.find(k=>k.sid===x.sid);
+    return `<div class="duty ${isNow(x)?'now':''}"><div class="when">${esc(fd(x.date))} · ${esc(x.shift)} ${x.start?'· '+esc(ft(x.start))+(x.end?'–'+esc(ft(x.end)):''):''}${isNow(x)?' <span style="color:var(--c)">← now</span>':''}</div>
+      <div class="where">${esc(x.centre)} – ${esc(x.centreName)}</div>
+      ${c?`<div class="done">✓ Arrived ${esc(new Date(c.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}</div><button class="go alt" data-u="${esc(x.sid)}" style="font-size:14px;padding:10px">Undo</button>`
+        :`<button class="go ${isNow(x)?'ok':''}" data-m="${esc(x.sid)}">Mark present</button>`}</div>`}).join('');
+}
+$('#pDuties').onclick=async e=>{const b=e.target.closest('[data-m],[data-u]');if(!b)return;b.disabled=true;
+  try{const d=await api({action:b.dataset.m?'mark':'unmark',t:token,sid:b.dataset.m||b.dataset.u});render(d);if(navigator.vibrate)navigator.vibrate(80)}catch(err){$('#err').textContent=err.message;b.disabled=false}};
+$('#next').onclick=()=>{token=null;history.replaceState(null,'','/checkin');show('home');summary();if('BarcodeDetector' in window)$('#scanBtn').click()};
+/* in-page QR scanner (Chrome on Android); otherwise use the phone camera app */
+let stream=null,scanning=false;
+$('#scanBtn').onclick=async()=>{
+  if(!('BarcodeDetector' in window)||!navigator.mediaDevices){$('#noScan').hidden=false;return}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});const v=$('#vid');v.srcObject=stream;await v.play();$('#scanBox').hidden=false;$('#scanBtn').hidden=true;scanning=true;
+    const det=new BarcodeDetector({formats:['qr_code']});
+    const loop=async()=>{if(!scanning)return;try{const codes=await det.detect(v);for(const c of codes){const m=String(c.rawValue).match(/[?&]t=([\w.\-]+)/);if(m){stopScan();lookup(decodeURIComponent(m[1]));return}}}catch(e){}requestAnimationFrame(loop)};loop();
+  }catch(e){$('#noScan').hidden=false}
+};
+function stopScan(){scanning=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('#scanBox').hidden=true;$('#scanBtn').hidden=false}
+$('#stopScan').onclick=stopScan;
+let qt;$('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(async()=>{const q=e.target.value.trim();if(q.length<2){$('#res').innerHTML='';return}
+  try{const d=await api({action:'search',q});$('#res').innerHTML=d.list.map(x=>`<button data-t="${esc(x.t)}"><b>${esc(x.name)}</b> <span style="color:var(--mute)">${esc(x.id)}</span></button>`).join('')||'<div style="color:var(--mute);margin-top:8px">No one on duty matches.</div>'}catch(err){$('#err').textContent=err.message}},300)};
+$('#res').onclick=e=>{const b=e.target.closest('[data-t]');if(b){$('#q').value='';$('#res').innerHTML='';lookup(b.dataset.t)}};
+start();
+</script>
+</body>
+</html>

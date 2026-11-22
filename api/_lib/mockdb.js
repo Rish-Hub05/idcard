@@ -1,7 +1,7 @@
 // Minimal in-memory stand-in for the MongoDB calls this app uses. For local tests only (DB_MOCK=1).
 const stores = new Map();
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
-const match = (doc, f = {}) => Object.entries(f).every(([k, v]) => doc[k] === v);
+const match = (doc, f = {}) => Object.entries(f).every(([k, v]) => (v && typeof v === 'object' && '$in' in v) ? v.$in.includes(doc[k]) : doc[k] === v);
 
 function collection(name) {
   if (!stores.has(name)) stores.set(name, []);
@@ -34,12 +34,13 @@ function collection(name) {
     },
     async updateOne(filter, upd, opts = {}) {
       let i = rows.findIndex((x) => match(x, filter));
-      if (i < 0) { if (!opts.upsert) return { matchedCount: 0 }; rows.push(clone({ ...filter })); i = rows.length - 1; }
+      if (i < 0) { if (!opts.upsert) return { matchedCount: 0 }; rows.push(clone({ ...filter, ...(upd.$setOnInsert || {}) })); i = rows.length - 1; }
       Object.assign(rows[i], clone(upd.$set || {}));
       for (const [k, v] of Object.entries(upd.$inc || {})) rows[i][k] = (rows[i][k] || 0) + v;
       return { matchedCount: 1 };
     },
     async findOneAndUpdate(filter, upd, opts = {}) { await api.updateOne(filter, upd, opts); return clone(rows.find((x) => match(x, filter))); },
+    async deleteMany(filter) { let n = 0; for (let i = rows.length - 1; i >= 0; i--) if (match(rows[i], filter)) { rows.splice(i, 1); n++; } return { deletedCount: n }; },
     async deleteOne(filter) { const i = rows.findIndex((x) => match(x, filter)); if (i >= 0) rows.splice(i, 1); return { deletedCount: i >= 0 ? 1 : 0 }; },
   };
   return api;

@@ -1,62 +1,77 @@
-// Public: a registered person finds and corrects their own details.
+// Public: a registered person checks their status and corrects their own details.
 //  POST {action:'find', id, mobile, dob}  -> {token, data}
 //  POST {action:'load', token}             -> {token, data}
-//  POST {action:'save', token, ...fields, photo?(data URL, optional), consent:true}
-import { people, getMeta } from './_lib/db.js';
-import { ok, fail, onlyMethods, body, clean, digits, validatePerson, uploadPhoto, deletePhoto, rateLimited, makeEditToken, readEditToken } from './_lib/util.js';
+//  POST {action:'save', token, ...fields, photo?(optional data URL), consent:true}
+import { people, assigns, getMeta } from './_lib/db.js';
+import { ensureKeyMatches, ok, fail, onlyMethods, body, clean, digits, validatePerson, uploadImage, deleteImage, rateLimited, makeToken, readToken, tokenValidFor,
+  setAadhaar, aadhaarHash, personPhotoUrl, audit, sameOrigin } from './_lib/util.js';
 
-const pub = (p) => ({
-  id: p.id, name: p.name, father: p.father, mobile: p.mobile, dob: p.dob, gender: p.gender, blood: p.blood || '', email: p.email || '',
-  address: p.address, policeStation: p.policeStation, photo: p.photo || null,
-  aadhaarLast4: String(p.aadhaar || '').slice(-4),
-  locked: !!p.issuedAt,
-});
+const STATUS_TEXT = { new: 'Waiting for review', edited: 'Waiting for review (corrected)', reviewed: 'Approved', rejected: 'Needs correction' };
+async function pub(p) {
+  const printed = (await (await assigns()).find({ rid: p.rid }).toArray()).some((a) => a.issuedAt);
+  return {
+    id: p.id, name: p.name, father: p.father, mobile: p.mobile, dob: p.dob, gender: p.gender, blood: p.blood || '', email: p.email || '',
+    address: p.address, policeStation: p.policeStation, photo: personPhotoUrl(p), aadhaarLast4: p.aadhaarLast4 || '',
+    status: p.status || 'new', statusText: printed ? 'ID card printed' : (STATUS_TEXT[p.status] || 'Waiting for review'),
+    rejectReason: p.status === 'rejected' ? (p.rejectReason || '') : '', locked: printed,
+  };
+}
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['POST'])) return;
   try {
+    if (!sameOrigin(req)) return fail(res, 403, 'Blocked request');
+    await ensureKeyMatches();
+    await (await import('./_lib/model.js')).migrate();
     const b = await body(req);
     const settings = (await getMeta('settings', {})) || {};
-    if (settings.selfEdit === false) return fail(res, 403, 'Editing is turned off. Please contact the organiser to change your details.');
+    if (settings.selfEdit === false) return fail(res, 403, 'Online corrections are turned off. Please contact the organiser to change your details.');
     const col = await people();
 
     if (b.action === 'find') {
-      if (rateLimited(req, 'find', 10, 15 * 60 * 1000)) return fail(res, 429, 'Too many attempts. Try again in 15 minutes.');
+      if (await rateLimited(req, 'find', 8, 15 * 60 * 1000)) return fail(res, 429, 'Too many attempts. Try again in 15 minutes.');
       const id = clean(b.id, 30).toUpperCase().replace(/\s+/g, '');
       const mobile = digits(b.mobile).replace(/^91(?=\d{10}$)/, '');
       const dob = clean(b.dob, 10);
       const p = id ? await col.findOne({ id }) : null;
-      if (!p || p.source !== 'self' || p.mobile !== mobile || p.dob !== dob)
+      if (!p || p.source !== 'self' || p.mobile !== mobile || p.dob !== dob) {
+        await audit(req, 'self-find-failed', { id });
         return fail(res, 404, 'No registration matches these details. Check your registration number, mobile number and date of birth.');
-      return ok(res, { ok: true, token: makeEditToken(p.rid), data: pub(p) });
+      }
+      return ok(res, { ok: true, token: makeToken('edit', p.rid, p.tokenVer || 0), data: await pub(p) });
     }
 
-    const rid = readEditToken(b.token);
-    if (!rid) return fail(res, 401, 'This edit link is not valid. Find your registration again.');
-    const p = await col.findOne({ rid });
-    if (!p) return fail(res, 404, 'This registration no longer exists. Please contact the organiser.');
+    if (await rateLimited(req, 'self', 40, 15 * 60 * 1000)) return fail(res, 429, 'Too many attempts. Try again later.');
+    const t = readToken(b.token, 'edit');
+    const p = t ? await col.findOne({ rid: t.rid }) : null;
+    if (!tokenValidFor(t, p)) return fail(res, 401, 'This link is not valid any more. Find your registration again with your registration number.');
 
-    if (b.action === 'load') return ok(res, { ok: true, token: b.token, data: pub(p) });
+    if (b.action === 'load') return ok(res, { ok: true, token: b.token, data: await pub(p) });
 
     if (b.action === 'save') {
-      if (rateLimited(req, 'save', 15, 15 * 60 * 1000)) return fail(res, 429, 'Too many attempts. Try again later.');
-      if (p.issuedAt) return fail(res, 423, 'Your ID card has already been printed, so details can no longer be changed here. Please contact the organiser.');
-      // Aadhaar: blank keeps the current number
-      const input = { ...b, aadhaar: digits(b.aadhaar) ? b.aadhaar : p.aadhaar };
-      const { r, errors } = validatePerson(input, { requirePhoto: false });
+      const info = await pub(p);
+      if (info.locked) return fail(res, 423, 'Your ID card has already been printed, so details can no longer be changed here. Please contact the organiser.');
+      const keepAadhaar = !digits(b.aadhaar);
+      const { r, errors } = validatePerson(b, { requirePhoto: false, requireAadhaar: !keepAadhaar });
       if (Object.keys(errors).length) return fail(res, 400, 'Please fix the highlighted fields', { errors });
-      if (r.aadhaar !== p.aadhaar) {
-        const dup = await col.findOne({ aadhaar: r.aadhaar });
-        if (dup && dup.rid !== rid) return fail(res, 409, 'This Aadhaar number is already registered by someone else.', { errors: { aadhaar: 'Already registered' } });
-      }
       const set = { ...r, updatedAt: new Date().toISOString(), selfEditedAt: new Date().toISOString(), selfEdits: (p.selfEdits || 0) + 1 };
+      delete set.aadhaar;
+      if (!keepAadhaar) {
+        const h = aadhaarHash(r.aadhaar);
+        if (h !== p.aadhaarHash) {
+          const dup = await col.findOne({ aadhaarHash: h });
+          if (dup && dup.rid !== p.rid) return fail(res, 409, 'This Aadhaar number is already registered by someone else.', { errors: { aadhaar: 'Already registered' } });
+        }
+        setAadhaar(set, r.aadhaar);
+      }
       if (p.status !== 'new') set.status = 'edited';
       if (b.photo) {
-        const up = await uploadPhoto(b.photo, 'registrations');
-        await deletePhoto(p.photoPublicId);
-        set.photo = up.url; set.photoPublicId = up.publicId;
+        const up = await uploadImage(b.photo, 'registrations', { face: true });
+        await deleteImage(p.photoPublicId, p.photoType);
+        set.photoPublicId = up.publicId; set.photoType = up.type; set.photo = null;
       }
-      await col.updateOne({ rid }, { $set: set });
+      await col.updateOne({ rid: p.rid }, { $set: set });
+      await audit(req, 'self-edit', { rid: p.rid, id: p.id });
       return ok(res, { ok: true, id: p.id });
     }
     fail(res, 400, 'Unknown action');

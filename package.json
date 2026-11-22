@@ -6,7 +6,8 @@
   "description": "Self-registration + admin dashboard + ID card printing (MongoDB Atlas, Cloudinary, Vercel)",
   "scripts": {
     "dev": "node dev-server.js",
-    "dev:demo": "DB_MOCK=1 CLOUDINARY_MOCK=1 ADMIN_PASSWORD=demo1234 SESSION_SECRET=local-demo-secret-0123456789 node dev-server.js"
+    "dev:demo": "DB_MOCK=1 CLOUDINARY_MOCK=1 ADMIN_PASSWORD=demo1234 SESSION_SECRET=local-demo-secret-0123456789 node dev-server.js",
+    "test": "node test/api.test.js"
   },
   "engines": {
     "node": ">=18"

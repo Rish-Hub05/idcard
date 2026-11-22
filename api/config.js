@@ -1,4 +1,4 @@
-// Public: what the registration page needs (no personal data).
+// Public: what the registration form needs (no personal data).
 import { getMeta } from './_lib/db.js';
 import { ok, fail, onlyMethods } from './_lib/util.js';
 
@@ -16,9 +16,9 @@ export default async function handler(req, res) {
       title: s.regTitle || 'Videographer Registration',
       note: s.regNote || '',
       closedNote: s.regClosedNote || 'Registration is closed right now. Please contact the organiser.',
-      color: s.color || '#7a1f1f',
-      accent: s.accent || '#f2b705',
-      logo: s.logo || null,
+      color: /^#[0-9a-f]{6}$/i.test(s.color || '') ? s.color : '#7a1f1f',
+      accent: /^#[0-9a-f]{6}$/i.test(s.accent || '') ? s.accent : '#f2b705',
+      logo: typeof s.logo === 'string' && s.logo.startsWith('data:image/') ? s.logo : null,
     });
   } catch (e) {
     console.error(e);

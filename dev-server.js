@@ -13,6 +13,10 @@ if (fs.existsSync(path.join(root, '.env'))) {
   }
 }
 const PORT = +process.env.PORT || 3000;
+// apply the same security headers as vercel.json (minus the https upgrade, which breaks plain-http localhost)
+const SEC_HEADERS = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).headers[0].headers
+  .map((h) => (h.key === 'Content-Security-Policy' ? { ...h, value: h.value.replace('; upgrade-insecure-requests', '') } : h))
+  .filter((h) => h.key !== 'Strict-Transport-Security');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 http.createServer(async (req, res) => {
@@ -34,6 +38,7 @@ http.createServer(async (req, res) => {
     if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
     else if (!fs.existsSync(p) && fs.existsSync(p + '.html')) p += '.html';
     if (!fs.existsSync(p)) { res.statusCode = 404; return res.end('Not found'); }
+    for (const h of SEC_HEADERS) res.setHeader(h.key, h.value);
     res.setHeader('Content-Type', TYPES[path.extname(p)] || 'application/octet-stream');
     fs.createReadStream(p).pipe(res);
   } catch (e) {

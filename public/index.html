@@ -92,6 +92,7 @@ footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
       <div data-f="photo">
         <div class="ph" id="phBtn" style="margin-top:12px"><div class="box" id="phBox">📷</div><div class="t"><b id="phText">Take or upload photo</b><span>Tap here · फोटो खींचें या चुनें</span></div></div>
         <input type="file" id="phFile" accept="image/*" hidden>
+        <div id="phWarn" hidden style="margin-top:10px;background:#fff7e6;border:1px solid #f5d38a;color:#7a4b00;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600"></div>
         <div class="err"></div>
       </div>
     </div>
@@ -144,6 +145,7 @@ footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
 
 <script>
 const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let photoData=null;let CFG={};let editToken=null;let editData=null;
 async function init(){
   let c;
@@ -168,12 +170,12 @@ $('#findF').onsubmit=async e=>{e.preventDefault();const F=$('#findF');const bn=$
   const d={action:'find',id:F.id.value.trim(),mobile:F.mobile.value.replace(/\D/g,''),dob:F.dob.value};
   if(!d.id||d.mobile.length<10||!d.dob){bn.className='banner e';bn.textContent='Fill in all three fields.';return}
   const b=$('#findGo');b.disabled=true;b.textContent='Searching…';
-  try{const r=await fetch('/api/self',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
+  try{const r=await fetch('/api/self',{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(j.error||'Not found');history.replaceState(null,'','/?edit='+encodeURIComponent(j.token));startEdit(j.token,j.data)}
   catch(err){bn.className='banner e';bn.textContent=err.message}
   b.disabled=false;b.textContent='Find my registration'};
 async function loadEdit(tok){
-  try{const r=await fetch('/api/self',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'load',token:tok})});const j=await r.json().catch(()=>({}));
+  try{const r=await fetch('/api/self',{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify({action:'load',token:tok})});const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(j.error||'Link not valid');startEdit(j.token,j.data)}
   catch(err){$('#findF').hidden=false;const bn=$('#findBanner');bn.className='banner e';bn.textContent=err.message}}
 function startEdit(tok,d){
@@ -185,10 +187,24 @@ function startEdit(tok,d){
   f.aadhaar.value='';f.aadhaar.placeholder=`Leave blank to keep XXXX XXXX ${d.aadhaarLast4}`;
   document.querySelector('[data-f=aadhaar] label').innerHTML='Aadhaar number <span class="hi">/ आधार संख्या – only if it was wrong</span>';
   if(d.photo){$('#phBox').style.backgroundImage=`url(${d.photo})`;$('#phBox').textContent='';$('#phText').textContent='Current photo (tap to change)'}
-  const eb=$('#editBar');eb.hidden=false;eb.innerHTML=`Editing registration <b>${d.id}</b>. Change what is wrong and press <b>Save changes</b>.`;
+  const eb=$('#editBar');eb.hidden=false;const st=String(d.statusText||'').replace(/[<>&]/g,'');
+  eb.innerHTML=`Registration <b>${esc(d.id)}</b> · Status: <b>${esc(st)}</b><br>Change what is wrong and press <b>Save changes</b>.`;
+  if(d.status==='rejected'&&d.rejectReason){eb.style.background='#fdecea';eb.style.borderColor='#f5c2c0';eb.style.color='#8a1c14';eb.innerHTML=`Registration <b>${esc(d.id)}</b> needs correction:<br><b>${esc(d.rejectReason)}</b><br>Fix this and press <b>Save changes</b>.`}
   const go=$('#go');go.textContent='Save changes / बदलाव सहेजें';
-  if(d.locked){eb.innerHTML=`Your ID card (<b>${d.id}</b>) has already been printed, so details can't be changed here. Please contact the organiser.`;go.disabled=true;f.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true)}
+  if(d.locked){eb.innerHTML=`Your ID card (<b>${esc(d.id)}</b>) has already been printed, so details can't be changed here. Please contact the organiser.`;go.disabled=true;f.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true)}
   window.scrollTo(0,0)}
+/* photo quality hints (brightness, contrast, sharpness, face) */
+async function photoQuality(c){const out=[];const W=160,H=200;const t=document.createElement('canvas');t.width=W;t.height=H;const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,W,H);
+  const d=x.getImageData(0,0,W,H).data;const g=new Float32Array(W*H);let sum=0;for(let i=0;i<W*H;i++){g[i]=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2];sum+=g[i]}
+  const mean=sum/(W*H);let v=0;for(let i=0;i<W*H;i++)v+=(g[i]-mean)**2;const sd=Math.sqrt(v/(W*H));
+  let lap=0,lm=0,n=0;const L=[];for(let y=1;y<H-1;y++)for(let xx=1;xx<W-1;xx++){const i=y*W+xx;const l=4*g[i]-g[i-1]-g[i+1]-g[i-W]-g[i+W];L.push(l);lm+=l;n++}
+  lm/=n;for(const l of L)lap+=(l-lm)**2;lap/=n;
+  if(mean<70)out.push('The photo looks too dark. Take it in good light.');
+  if(mean>215)out.push('The photo looks too bright / washed out.');
+  if(sd<28)out.push('The photo has very low contrast – is the face clearly visible?');
+  if(lap<45)out.push('The photo looks blurry. Hold the phone steady and tap to focus.');
+  if('FaceDetector' in window){try{const f=await new FaceDetector({fastMode:true,maxDetectedFaces:3}).detect(c);if(f.length===0)out.push('No face found. Use a passport-style photo with your face clearly visible.');else if(f.length>1)out.push('More than one face found. Use a photo of only yourself.')}catch(e){}}
+  return out}
 /* photo: crop to 4:5, max 720x900, jpeg */
 $('#phBtn').onclick=()=>$('#phFile').click();
 $('#phFile').onchange=async e=>{
@@ -203,6 +219,7 @@ $('#phFile').onchange=async e=>{
     URL.revokeObjectURL(url);
     if(c.width<200){setErr('photo','This photo is too small. Use a clearer photo.');return}
     photoData=c.toDataURL('image/jpeg',0.85);
+    const q=await photoQuality(c);$('#phWarn').hidden=!q.length;$('#phWarn').innerHTML=q.length?'⚠️ '+q.join('<br>⚠️ ')+'<br><span style="font-weight:400">You can still continue, but a clear photo avoids rejection.</span>':'';
     $('#phBox').style.backgroundImage=`url(${photoData})`;$('#phBox').textContent='';$('#phText').textContent='Photo added ✓  (tap to change)';setErr('photo','');
   }catch(err){setErr('photo','Could not read this photo. Try another one.')}
 };
@@ -234,7 +251,7 @@ f.onsubmit=async ev=>{ev.preventDefault();$('#banner').className='banner';
   if(Object.keys(e).length){$('#banner').className='banner e';$('#banner').textContent='Please fix the highlighted fields.';document.querySelector('.bad')?.scrollIntoView({behavior:'smooth',block:'center'});return}
   const b=$('#go');b.disabled=true;b.textContent='Submitting… please wait';
   try{const url=editToken?'/api/self':'/api/register';const payload=editToken?{...d,action:'save',token:editToken}:d;
-    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const j=await r.json().catch(()=>({}));
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify(payload)});const j=await r.json().catch(()=>({}));
     if(!r.ok){if(j.errors)Object.entries(j.errors).forEach(([k,m])=>setErr(k,m));throw new Error(j.error||'Could not submit. Please try again.')}
     f.hidden=true;$('#editBar').hidden=true;$('#done').hidden=false;$('#doneId').textContent=j.id;
     const tok=editToken||j.editToken;
