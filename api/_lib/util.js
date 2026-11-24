@@ -171,6 +171,12 @@ export function passwordMatches(input) {
   return crypto.timingSafeEqual(a, b);
 }
 
+/* ---------- read-only viewer session ---------- */
+const VIEW_COOKIE = 'jv_view';
+export const makeViewerCookie = (ver, hours = 12) => cookie(VIEW_COOKIE, makeSigned({ v: 1, ver, exp: Date.now() + hours * 36e5 }), hours * 3600);
+export const clearViewerCookie = () => cookie(VIEW_COOKIE, '', 0);
+export const viewerSession = (req) => readSigned(readCookie(req, VIEW_COOKIE));
+
 /* ---------- check-in staff session (per exam, PIN based) ---------- */
 const CHK_COOKIE = 'jv_chk';
 export const makeCheckerCookie = (examId, hours = 18) => cookie(CHK_COOKIE, makeSigned({ e: examId, exp: Date.now() + hours * 36e5 }), hours * 3600, 'Lax');

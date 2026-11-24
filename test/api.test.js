@@ -111,5 +111,23 @@ await t('changing DATA_KEY is detected (no silent data corruption)', async () =>
   const util = await import('../api/_lib/util.js');
   await mockDb.collection('meta').updateOne({ _id: 'keycheck' }, { $set: { value: 'different' } });
   await assert.rejects(util.ensureKeyMatches(), /DATA_KEY/);
+  await mockDb.collection('meta').deleteOne({ _id: 'keycheck' }); await util.ensureKeyMatches();
+});
+await t('viewer: off by default, admin sets password, viewer sees data but no Aadhaar/address, cannot use admin APIs', async () => {
+  let r = await call('view.js', { method: 'POST', body: { action: 'login', password: 'whatever1' }, ip: '4.4.4.1' }); assert.equal(r.status, 401);
+  await call('admin/login.js', { method: 'POST', body: { password: 'test-password-123' } });
+  r = await call('admin/viewer.js', { method: 'PUT', body: { password: 'short' } }); assert.equal(r.status, 400);
+  r = await call('admin/viewer.js', { method: 'PUT', body: { password: 'viewer-pass-1' } }); assert.equal(r.status, 200); assert.equal(r.data.enabled, true);
+  const adminCookie = cookie; cookie = '';
+  r = await call('view.js', { method: 'POST', body: { action: 'login', password: 'viewer-pass-1' }, ip: '4.4.4.2' }); assert.equal(r.status, 200);
+  const vc = r.hdr['set-cookie'].split(';')[0];
+  const asViewer = (path, o = {}) => { const keep = chk; chk = vc; return call(path, o).finally(() => { chk = keep; }); };
+  r = await asViewer('view.js', { method: 'POST', body: { action: 'data' } }); assert.equal(r.status, 200); assert.ok(r.data.people.length > 0);
+  const txt = JSON.stringify(r.data); assert.ok(!/aadhaar|address":"12|dob/i.test(txt.replace(/"address":""/g, '')), 'no sensitive fields');
+  assert.ok(!r.data.people.some((p) => p.name === 'DEEPAK') );
+  r = await asViewer('admin/data.js'); assert.equal(r.status, 401);
+  r = await asViewer('admin/record.js', { method: 'PUT', query: { rid: 'old1', exam: 'x' }, body: {} }); assert.equal(r.status, 401);
+  cookie = adminCookie; await call('admin/viewer.js', { method: 'PUT', body: { logoutAll: true } }); cookie = '';
+  r = await asViewer('view.js', { method: 'POST', body: { action: 'data' } }); assert.equal(r.status, 401);
 });
 console.log(`\nAll ${pass} tests passed`);

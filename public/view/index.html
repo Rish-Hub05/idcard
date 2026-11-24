@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Duty list – view only</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--c:#7a1f1f;--ink:#14171c;--mute:#667085;--line:#e4e7ec;--bg:#f4f5f7;--panel:#fff;--ok:#12805c;--warn:#b54708;--bad:#c0312b;--soft:#f6eded}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{background:var(--c);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header b{font-size:17px}header .ro{background:rgba(255,255,255,.18);border-radius:20px;padding:3px 10px;font-size:12px}
+header select{font:inherit;padding:6px 8px;border-radius:8px;border:0;max-width:240px}
+header .sp{flex:1}header button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:7px 11px;font:inherit;cursor:pointer}
+main{max-width:1300px;margin:0 auto;padding:18px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;color:var(--mute)}
+.tabs button.on{background:var(--c);border-color:var(--c);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+.tiles div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.tiles b{display:block;font-size:24px}.tiles span{color:var(--mute);font-size:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.code{color:var(--c);font-weight:800}.muted{color:var(--mute)}.small{font-size:12px}
+table{width:100%;border-collapse:collapse;background:var(--panel)}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--mute);position:sticky;top:0;background:var(--panel);z-index:1}
+td img{width:34px;height:42px;object-fit:cover;border-radius:5px;display:block;background:#eee}
+.pill{display:inline-block;border-radius:20px;padding:2px 8px;font-size:11px;font-weight:700}
+.p-ok{background:#e3f4ec;color:var(--ok)}.p-w{background:#fdf0e3;color:var(--warn)}.p-b{background:#fdecea;color:var(--bad)}
+.cov{border-collapse:collapse}.cov td,.cov th{border:1px solid var(--line);text-align:center;padding:6px 8px;position:static}
+.cov td.ok{background:#e3f4ec}.cov td.part{background:#fdf0e3}.cov td.none{background:#fdecea}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.toolbar input,.toolbar select{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.toolbar input{flex:1;min-width:200px}
+.person{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.person:first-of-type{border-top:0}
+.person img{width:30px;height:38px;object-fit:cover;border-radius:4px;background:#eee}
+.login{max-width:360px;margin:12vh auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px}
+.login input{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:10px;margin-top:10px}
+.login button{width:100%;margin-top:12px;border:0;background:var(--c);color:#fff;font:inherit;font-size:16px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer}
+.err{color:var(--bad);min-height:18px;margin-top:8px}
+.tablewrap{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:12px}
+@media print{header button,header select,.tabs,.toolbar{display:none}th{position:static}}
+</style>
+</head>
+<body>
+<div id="loginView" class="login" hidden>
+  <h2 style="margin:0 0 4px">View duty list</h2>
+  <div class="muted">Read-only access. Enter the viewer password given by the organiser.</div>
+  <form id="lf"><input type="password" id="pw" placeholder="Password" autocomplete="current-password"><button>Open</button></form>
+  <div class="err" id="lerr"></div>
+</div>
+
+<div id="app" hidden>
+  <header><b>Duty list</b><span class="ro">👁 View only</span><select id="exam"></select><span class="sp"></span><span class="small" id="upd"></span><button id="refresh">⟳ Refresh</button><button onclick="window.print()">🖨 Print</button><button id="logout">Log out</button></header>
+  <main>
+    <div class="tiles" id="tiles"></div>
+    <div class="tabs" id="tabs"><button data-t="duty" class="on">📅 Duties by shift &amp; centre</button><button data-t="people">👥 All registered people</button><button data-t="centres">🏫 Centres</button></div>
+
+    <section data-s="duty">
+      <div class="toolbar"><select id="ses"></select></div>
+      <div class="card" id="covWrap"><b>Coverage</b> <span class="small muted">people on duty / needed</span><div id="cov" style="overflow:auto;margin-top:8px"></div></div>
+      <div class="grid" id="dutyGrid"></div>
+    </section>
+
+    <section data-s="people" hidden>
+      <div class="toolbar"><input id="q" placeholder="Search name, ID, father, mobile, police station, centre…"><select id="pf"><option value="all">Everyone</option><option value="duty">With a duty</option><option value="noduty">No duty</option></select></div>
+      <div class="tablewrap"><table id="ptbl"></table></div>
+    </section>
+
+    <section data-s="centres" hidden><div class="grid" id="cenGrid"></div></section>
+  </main>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fd=d=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return d||'';const [y,m,dd]=d.split('-');return `${+dd} ${MON[+m-1]}`};
+const ft=t=>{if(!t)return '';const [h,m]=t.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`};
+let D=null,examId='',tab='duty';
+async function api(body){const r=await fetch('/api/view',{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'Error');e.status=r.status;throw e}return d}
+const sesOf=sid=>D.sessions.find(s=>s.sid===sid);
+const sesLbl=s=>s?`${fd(s.date)} · ${s.name}${s.start?' · '+ft(s.start)+(s.end?'–'+ft(s.end):''):''}`:'Exam day';
+const cenOf=c=>D.centres.find(x=>x.code===c)||{code:c,name:''};
+async function load(){
+  try{D=await api({action:'data',exam:examId});examId=D.examId;$('#loginView').hidden=true;$('#app').hidden=false;render();$('#upd').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+  catch(e){if(e.status===401){$('#app').hidden=true;$('#loginView').hidden=false;setTimeout(()=>$('#pw').focus(),50)}else alertBox(e.message)}
+}
+function alertBox(m){$('#upd').textContent=m}
+$('#lf').onsubmit=async e=>{e.preventDefault();$('#lerr').textContent='';try{await api({action:'login',password:$('#pw').value});$('#pw').value='';load()}catch(err){$('#lerr').textContent=err.message}};
+$('#logout').onclick=async()=>{await api({action:'logout'}).catch(()=>{});location.reload()};
+$('#refresh').onclick=load;
+$('#exam').onchange=e=>{examId=e.target.value;load()};
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section[data-s]').forEach(s=>s.hidden=s.dataset.s!==tab)};
+function render(){
+  $('#exam').innerHTML=D.exams.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')||'<option>No exam</option>';$('#exam').value=examId;
+  const withDuty=D.people.filter(p=>p.duties.length);
+  const totalNeed=D.centres.reduce((a,c)=>a+(parseInt(c.need)||0),0)*Math.max(1,D.sessions.length);
+  $('#tiles').innerHTML=[[D.people.length,'Registered'],[withDuty.length,'With a duty'],[D.people.length-withDuty.length,'No duty yet'],[D.centres.length,'Centres'],[D.sessions.length||1,'Shifts'],
+    [withDuty.reduce((a,p)=>a+p.duties.length,0),'Duties in total']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+  // shift picker
+  const cur=$('#ses').value;$('#ses').innerHTML=(D.sessions.length?'<option value="">All dates &amp; shifts</option>':'<option value="">Exam day</option>')+D.sessions.map(s=>`<option value="${s.sid}">${esc(sesLbl(s))}</option>`).join('');$('#ses').value=D.sessions.some(s=>s.sid===cur)?cur:'';
+  renderDuty();renderPeople();renderCentres();
+}
+$('#ses').onchange=()=>renderDuty();
+function renderDuty(){
+  const want=$('#ses').value;const L=D.sessions.length?D.sessions.filter(s=>!want||s.sid===want):[{sid:''}];
+  // coverage
+  $('#cov').innerHTML=D.centres.length?`<table class="cov"><tr><th>Centre</th>${L.map(s=>`<th>${esc(s.sid?fd(s.date)+' · '+s.name:'Duty')}</th>`).join('')}</tr>${D.centres.map(c=>`<tr><td style="text-align:left"><span class="code">${esc(c.code)}</span> ${esc(c.name.slice(0,30))}</td>${L.map(s=>{const n=D.people.filter(p=>p.duties.some(d=>d.centre===c.code&&(!s.sid||d.sid===s.sid))).length;const need=parseInt(c.need)||0;
+    return `<td class="${need?(n>=need?'ok':n?'part':'none'):''}">${n}${need?'/'+need:''}</td>`}).join('')}</tr>`).join('')}</table>`:'<span class="muted">No centres yet.</span>';
+  // groups
+  let html='';
+  for(const s of L)for(const c of D.centres){const ppl=D.people.filter(p=>p.duties.some(d=>d.centre===c.code&&(!s.sid||d.sid===s.sid)));if(!ppl.length)continue;
+    html+=`<div class="card"><div class="small muted">${esc(sesLbl(s.sid?s:null))}</div><div><span class="code">${esc(c.code)}</span> <b>${esc(c.name)}</b></div><div class="small muted">${esc(c.address)}${c.incharge?' · In-charge: '+esc(c.incharge)+(c.mobile?' '+esc(c.mobile):''):''}</div>
+      <div style="margin-top:8px">${ppl.map(p=>`<div class="person">${p.photo?`<img src="${esc(p.photo)}" alt="" loading="lazy">`:''}<div style="flex:1"><b>${esc(p.name)}</b> <span class="small muted">${esc(p.id)}</span><div class="small muted">${esc(p.mobile)}${p.present.includes(s.sid)&&s.sid?' · <span style="color:var(--ok);font-weight:700">✓ arrived</span>':''}</div></div></div>`).join('')}</div>
+      <div class="small muted" style="margin-top:6px">${ppl.length} on duty</div></div>`}
+  $('#dutyGrid').innerHTML=html||'<div class="card muted">No duties assigned yet.</div>';
+}
+$('#q').oninput=()=>renderPeople();$('#pf').onchange=()=>renderPeople();
+function renderPeople(){
+  const q=$('#q').value.trim().toLowerCase();const f=$('#pf').value;
+  const dt=p=>p.duties.map(d=>{const s=sesOf(d.sid);return (s?fd(s.date)+' '+s.name+' → ':'')+d.centre}).join(', ');
+  const rows=D.people.filter(p=>f==='all'||(f==='duty'?p.duties.length:!p.duties.length)).filter(p=>!q||[p.name,p.id,p.father,p.mobile,p.policeStation,dt(p)].join(' ').toLowerCase().includes(q));
+  const ph=D.people.some(p=>p.photo);
+  $('#ptbl').innerHTML=`<thead><tr><th>#</th>${ph?'<th>Photo</th>':''}<th>ID</th><th>Name</th><th>Father's name</th><th>Mobile</th><th>Police station</th><th>Status</th><th>Duties</th></tr></thead><tbody>`+
+    rows.map((p,i)=>`<tr><td>${i+1}</td>${ph?`<td>${p.photo?`<img src="${esc(p.photo)}" alt="" loading="lazy">`:''}</td>`:''}<td class="small">${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.father)}</td><td>${esc(p.mobile)}</td><td class="small">${esc(p.policeStation)}</td>
+      <td><span class="pill ${p.status==='Approved'?'p-ok':'p-w'}">${esc(p.status)}</span></td><td class="small">${p.duties.length?p.duties.map(d=>{const s=sesOf(d.sid);return `<div>${s?'<b>'+esc(fd(s.date)+' · '+s.name)+'</b> → ':''}${esc(d.centre)} ${esc(cenOf(d.centre).name.slice(0,26))}</div>`}).join(''):'<span class="muted">No duty</span>'}</td></tr>`).join('')+
+    (rows.length?'':'<tr><td colspan="9" class="muted">No matches.</td></tr>')+'</tbody>';
+}
+function renderCentres(){
+  $('#cenGrid').innerHTML=D.centres.map(c=>{const n=D.people.filter(p=>p.duties.some(d=>d.centre===c.code));
+    return `<div class="card"><span class="code">${esc(c.code)}</span> <b>${esc(c.name)}</b><div class="small muted">${esc(c.address)}</div><div class="small" style="margin-top:6px">In-charge: ${esc(c.incharge||'—')} ${esc(c.mobile||'')}${c.need?` · needs ${esc(c.need)}/shift`:''}</div>
+      ${(D.sessions.length?D.sessions:[{sid:''}]).map(s=>{const ppl=n.filter(p=>p.duties.some(d=>d.centre===c.code&&(!s.sid||d.sid===s.sid)));return ppl.length?`<div class="small" style="margin-top:6px"><b>${esc(s.sid?fd(s.date)+' · '+s.name:'On duty')}</b>: ${ppl.map(p=>esc(p.name)).join(', ')}</div>`:''}).join('')}</div>`}).join('')||'<div class="card muted">No centres yet.</div>';
+}
+setInterval(()=>{if(document.visibilityState==='visible'&&!$('#app').hidden)load()},60000);
+load();
+</script>
+</body>
+</html>

@@ -153,6 +153,7 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
   <span id="storeBadge" class="store">Connecting…</span>
   <button class="btn sm api-only" id="btnShare">🔗 Registration link</button>
   <button class="btn sm api-only" id="btnRefresh" title="Check for new registrations">⟳ Refresh</button>
+  <button class="btn sm api-only" id="btnViewer" title="Give someone view-only access">👁 Viewer access</button>
   <button class="btn sm api-only" id="btnAudit" title="Activity log">🛡 Log</button>
   <button class="btn sm api-only" id="btnLogout">Log out</button><span id="saveNote" class="small" style="color:var(--ok);font-weight:600;opacity:0;transition:opacity .3s"></span>
   <nav>
@@ -1493,9 +1494,32 @@ function pinDialog(id){id=id||examId;const e=examsList.find(x=>x.id===id);
    [['Save PIN',async()=>{const pin=$('#pinIn').value.trim();try{await examApi('PUT',{id,pin});toast(pin?'PIN saved – note it down':'Check-in turned off');renderAttendance()}catch(err){toast(err.message)}},'pri'],['Cancel']]);
   $('#pinGen').onclick=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);$('#pinIn').value=String(a[0]%900000+100000)}}
 
+/* ================= VIEW-ONLY ACCESS (online) ================= */
+$('#btnViewer').onclick=async()=>{
+  let v;try{v=await apiFetch('/api/admin/viewer')}catch(e){toast(e.message);return}
+  const url=location.origin+'/view';
+  showMsg(`<h3 style="margin-top:0">👁 View-only access</h3>
+   <p class="small muted">Give this to someone who should <b>see</b> the registered people, centres and who is on duty where – but must not change anything (no editing, approving, printing or Aadhaar numbers).</p>
+   <div class="help" style="margin-bottom:10px">Status: <b>${v.enabled?'ON':'OFF'}</b>${v.hasPassword?'':' – set a password to turn it on'}</div>
+   <label class="f">${v.hasPassword?'New viewer password (leave empty to keep the current one)':'Viewer password'}</label>
+   <input type="text" id="vwPw" placeholder="at least 8 characters" autocomplete="off"><div class="row" style="margin-top:6px"><button class="btn sm" id="vwGen">Generate a password</button></div>
+   <label class="f"><input type="checkbox" id="vwOn" ${v.enabled?'checked':''}> Viewer access is on</label>
+   <label class="f"><input type="checkbox" id="vwMob" ${v.showMobile?'checked':''}> Show mobile numbers to the viewer</label>
+   <label class="f"><input type="checkbox" id="vwPh" ${v.showPhoto?'checked':''}> Show photos to the viewer</label>
+   <label class="f">Viewer link</label><div class="linkbox"><input type="text" value="${esc(url)}" readonly><button class="btn" id="vwCopy">Copy</button></div>
+   <p class="small muted">Changing the password logs out everyone who used the old one. The viewer never sees Aadhaar numbers, addresses or dates of birth.</p>`,
+   [['Save',async()=>{const pw=$('#vwPw').value.trim();const body={enabled:$('#vwOn').checked,showMobile:$('#vwMob').checked,showPhoto:$('#vwPh').checked};if(pw)body.password=pw;
+      if(body.enabled&&!pw&&!v.hasPassword){toast('Set a password first');return}
+      try{await apiFetch('/api/admin/viewer',{method:'PUT',body:JSON.stringify(body)});toast(pw?'Saved – share the link and the new password':'Saved')}catch(e){toast(e.message)}},'pri'],
+    ['Log out all viewers',async()=>{try{await apiFetch('/api/admin/viewer',{method:'PUT',body:JSON.stringify({logoutAll:true})});toast('All viewers logged out')}catch(e){toast(e.message)}}],['Close']]);
+  $('#vwGen').onclick=()=>{const a='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';const r=new Uint32Array(12);crypto.getRandomValues(r);$('#vwPw').value=[...r].map(x=>a[x%a.length]).join('');$('#vwOn').checked=true};
+  $('#vwCopy').onclick=()=>copyText(url);
+  $('#vwPw').oninput=()=>{if($('#vwPw').value)$('#vwOn').checked=true};
+};
+
 /* ================= AUDIT LOG ================= */
 $('#btnAudit').onclick=async()=>{try{const d=await apiFetch('/api/admin/audit');
-  const names={login:'Admin login','login-failed':'Wrong admin password',logout:'Logout',register:'New registration','self-edit':'Person corrected details','self-find-failed':'Failed registration lookup','add-person':'Person added','delete-person':'Person deleted','reset-links':'Links reset','status-reviewed':'Approved','status-rejected':'Rejected','status-new':'Marked new','exam-create':'Exam created','exam-update':'Exam updated','exam-delete':'Exam deleted',checkin:'Checked in','checkin-undo':'Check-in undone','checkin-login':'Check-in staff login','checkin-login-failed':'Wrong check-in PIN'};
+  const names={login:'Admin login','login-failed':'Wrong admin password',logout:'Logout',register:'New registration','self-edit':'Person corrected details','self-find-failed':'Failed registration lookup','add-person':'Person added','delete-person':'Person deleted','reset-links':'Links reset','status-reviewed':'Approved','status-rejected':'Rejected','status-new':'Marked new','exam-create':'Exam created','exam-update':'Exam updated','exam-delete':'Exam deleted',checkin:'Checked in','checkin-undo':'Check-in undone','viewer-login':'Viewer login','viewer-login-failed':'Wrong viewer password','viewer-settings':'Viewer access changed','checkin-login':'Check-in staff login','checkin-login-failed':'Wrong check-in PIN'};
   const byRid=new Map(records.map(r=>[r.rid,r]));
   showMsg(`<h3 style="margin-top:0">🛡 Activity log</h3><p class="small muted">Last 300 events: logins, registrations, approvals, deletions and check-ins.</p><div style="max-height:60vh;overflow:auto"><table class="audit"><tr><th>When</th><th>What</th><th>Who / detail</th><th>IP</th></tr>${
     d.rows.map(x=>`<tr><td>${esc(fmtDT(x.at))}</td><td>${esc(names[x.action]||x.action)}</td><td>${esc([x.id||(byRid.get(x.rid)||{}).name||'',x.name||'',x.reason||''].filter(Boolean).join(' · '))}</td><td class="muted">${esc(x.ip||'')}</td></tr>`).join('')}</table></div>`,[['Close']])}catch(e){toast(e.message)}};
@@ -1511,6 +1535,7 @@ function onOpenEdit(r,isNewPerson){
     ${st!=='rejected'?'<button class="btn sm danger" data-et="reject">✗ Reject…</button>':''}</div>`;
   if(API&&r.tokens){html+=`<div class="etools">Links:
     ${r.tokens.card?'<button class="btn sm" data-et="card">📱 Copy digital card link</button>':''}
+    <button class="btn sm" data-et="pub">${r.cardAt?'🔁 Update digital card':'📤 Publish digital card'}</button>
     ${r.tokens.edit?'<button class="btn sm" data-et="edit">✏️ Copy correction link</button>':''}
     <button class="btn sm" data-et="reset" title="Old card QR codes and links stop working">🔄 Reset links</button>
     ${r.cardAt?`<span class="muted">card published ${esc(fmtDT(r.cardAt))}</span>`:'<span class="muted">digital card not published yet</span>'}</div>`}
@@ -1521,7 +1546,8 @@ function onOpenEdit(r,isNewPerson){
       <label class="f">Reason</label><select id="rjPick"><option>Photo is not clear – please upload a clear passport-style photo</option><option>Name or father's name looks wrong – please check</option><option>Mobile number is not reachable – please correct it</option><option>Duplicate registration</option><option value="">Other (type below)</option></select><textarea id="rjText" placeholder="Reason shown to the person"></textarea>`,
       [['Reject',()=>{const reason=($('#rjText').value.trim()||$('#rjPick').value).slice(0,300);if(!reason){toast('Enter a reason');return}
         r.status='rejected';r.rejectReason=reason;selected.delete(r.rid);saveRec(r);closeModals();renderAll();toast(r.name+' rejected')},'danger'],['Cancel']])}
-    if(act==='card')copyText(location.origin+'/id?t='+r.tokens.card);
+    if(act==='card'){copyText(location.origin+'/id?t='+r.tokens.card);if(!r.cardAt)toast('Link copied – but the card is not published yet. Press “Publish digital card” first.',5000)}
+    if(act==='pub'){a.disabled=true;a.textContent='Publishing…';try{await publishOne(r);toast('Digital card published – the link now shows the card');onOpenEdit(r,false);renderAll()}catch(err){toast('Could not publish: '+err.message,6000);a.disabled=false;a.textContent='📤 Publish digital card'}}
     if(act==='edit')copyText(location.origin+'/?edit='+r.tokens.edit);
     if(act==='reset'){showMsg(`<h3 style="margin-top:0">Reset ${esc(r.name)}'s links?</h3><p class="small">Their old correction link, digital card link and the QR code on any printed card stop working. Use this if a card or link was lost or shared. Reprint the card afterwards.</p>`,
       [['Reset links',async()=>{try{const d=await apiFetch('/api/admin/record?rid='+encodeURIComponent(r.rid)+ex()+'&action=resetLinks',{method:'POST',body:'{}'});Object.assign(r,d.record);toast('Links reset – reprint the card');renderAll()}catch(err){toast(err.message)}},'danger'],['Cancel']])}
@@ -1663,6 +1689,7 @@ function renderMessages(){
   $('#msgList').innerHTML=list.map(r=>{const n=waNum(r.mobile);const txt=msgFor(r,msgKind);
     return `<div class="msgrow ${r.sentAt?'sent':''}" data-rid="${r.rid}"><div class="t"><b>${esc(r.name)}</b> <span class="small muted">${esc(r.mobile||'no mobile')}${r.sentAt?' · sent '+esc(fmtDT(r.sentAt)):''}</span>
       <div class="small"><a href="#" data-mt="toggle">Show message</a></div><pre>${esc(txt)}</pre></div>
+      ${API&&/\{card_link\}/.test((msgKind==='reminder'?S.msgReminder:S.msgDuty)||TPL[msgKind])&&!r.cardAt?'<span class="pill warn" title="Publish digital cards first (Print cards → More options)">card not published</span>':''}
       ${n?`<a class="btn sm wa" data-mt="wa" target="_blank" rel="noopener" href="https://wa.me/${n}?text=${encodeURIComponent(txt)}">WhatsApp</a>`:'<span class="small" style="color:var(--danger)">invalid mobile</span>'}
       <button class="btn sm" data-mt="copy">Copy</button></div>`}).join('')||'<div class="empty">Nobody to message. Assign duties first, or change the filter.</div>';
 }
@@ -1707,16 +1734,17 @@ $('#chkLinkBtn').onclick=()=>{const url=location.origin+'/checkin';showMsg(`<h3 
   const q=qrCanvas(url,400);q.style.width='170px';$('#chkQr').appendChild(q);$('#cpChk').onclick=()=>copyText(url)};
 
 /* ================= DIGITAL CARDS (online) ================= */
+async function publishOne(r){await fontsReady;const ds=dutiesOf(r);const f=(await drawFront(r,ds)).toDataURL('image/jpeg',0.85);const bk=S.back?(await drawBack(r,ds)).toDataURL('image/jpeg',0.85):null;
+  const d=await apiFetch('/api/admin/cardimg?rid='+encodeURIComponent(r.rid)+ex(),{method:'POST',body:JSON.stringify({front:f,back:bk})});r.cardAt=d.cardAt;return d}
 $('#btnPublish').onclick=async()=>{
   const people=records.filter(r=>selected.has(r.rid)&&eligible(r));
   if(!people.length){toast('Select people first (step 1)');return}
-  const b=$('#btnPublish');b.disabled=true;let ok=0,bad=0;
+  const b=$('#btnPublish');b.disabled=true;let ok=0,bad=0,lastErr='';
   try{await fontsReady;
     for(const [i,r] of people.entries()){$('#dlNote').textContent=`Publishing digital cards… ${i+1}/${people.length}`;prog(i/people.length);
-      try{const ds=dutiesOf(r);const f=(await drawFront(r,ds)).toDataURL('image/jpeg',0.85);const bk=S.back?(await drawBack(r,ds)).toDataURL('image/jpeg',0.85):null;
-        const d=await apiFetch('/api/admin/cardimg?rid='+encodeURIComponent(r.rid)+ex(),{method:'POST',body:JSON.stringify({front:f,back:bk})});r.cardAt=d.cardAt;ok++}catch(e){bad++;console.error(e)}}
+      try{await publishOne(r);ok++}catch(e){bad++;lastErr=e.message;console.error(e)}}
   }finally{prog(null);b.disabled=false}
-  $('#dlNote').textContent=`${ok} digital cards published${bad?`, ${bad} failed`:''}. Send the links from the Messages tab ({card_link}).`;toast(`${ok} digital cards ready`);renderAll();
+  $('#dlNote').textContent=`${ok} digital cards published${bad?`, ${bad} failed (${lastErr})`:''}. Send the links from the Messages tab ({card_link}).`;toast(`${ok} digital cards ready`);renderAll();
 };
 
 /* ================= REPORTS (canvas pages → PDF; supports Hindi) ================= */
@@ -1877,7 +1905,7 @@ const _ovPrev=renderOverview;renderOverview=function(){renderGetStarted();_ovPre
 const TIPS={btnImport:'Load people from an Excel/CSV file',btnPhotos:'Upload many photos at once – matched by file name (mobile, ID or name)',btnAdd:'Add one person by hand',btnExport:'Download everything as an Excel file (backup)',
   selAssigned:'Tick everyone who has a duty',bulkCentre:'Give all ticked people this centre for the chosen date & shift',btnAuto:'Fill all duties automatically – you see a preview first',
   btnShare:'Copy / share the registration link, open or close registration',btnRefresh:'Check for new registrations and corrections now',btnAudit:'Who did what – logins, approvals, deletions, check-ins',
-  examMgr:'Create, switch, archive exams and set the check-in PIN',btnPublish:'Put the selected people\'s cards on their phone links',btnPrint:'Opens the print-ready PDF',btnPDF:'Download the print-ready PDF',btnList:'Excel list of who is at which centre in which shift'};
+  examMgr:'Create, switch, archive exams and set the check-in PIN',btnViewer:'Let someone see people, centres and duties without changing anything',btnPublish:'Put the selected people\'s cards on their phone links',btnPrint:'Opens the print-ready PDF',btnPDF:'Download the print-ready PDF',btnList:'Excel list of who is at which centre in which shift'};
 Object.entries(TIPS).forEach(([id,t])=>{const el=document.getElementById(id);if(el&&!el.title)el.title=t});
 
 if(API){showView('overview')}

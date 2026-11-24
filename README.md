@@ -6,6 +6,7 @@
 | `/admin` | **Your dashboard**: review, assign, design, print, messages, attendance, reports |
 | `/id?t=…` | **Digital ID card**: each person's own link |
 | `/checkin` | **Exam-day check-in**: staff scan card QR codes (PIN login) |
+| `/view` | **View-only access**: someone can see people, centres and duties but change nothing (separate password) |
 
 It uses MongoDB Atlas (data), Cloudinary (private photos and card images) and Vercel (hosting).
 
@@ -68,6 +69,10 @@ Vercel deploys automatically. The first time you open `/admin` after this update
   - attendance register, with check-in times
   - covering letter on your letterhead with the full list
   - Hindi text is supported.
+- **👁 Viewer access** (dashboard header):
+  - Set a separate viewer password and share `/view`. The viewer sees, per exam: registered people (name, ID, father, police station, status, and mobile and photo if you allow), centres, and who is on duty where in each shift, with coverage and arrivals.
+  - They can search and print, but they **cannot change anything** and never see Aadhaar numbers, addresses or dates of birth. Rejected people are hidden from them.
+  - You can turn it off or log out all viewers at any time, and changing the password logs everyone out.
 - **🛡 Log:** last 300 security-relevant events (logins, failed logins, registrations, approvals, deletions, check-ins, link resets).
 
 ## Security
@@ -112,6 +117,6 @@ Vercel deploys automatically. The first time you open `/admin` after this update
 
 ```bash
 npm install
-npm test            # 24 automated security & API tests (no accounts needed)
+npm test            # 26 automated security & API tests (no accounts needed)
 npm run dev:demo    # full app at http://localhost:3000 with in-memory data, admin password demo1234
 ```
