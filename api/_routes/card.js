@@ -1,7 +1,7 @@
 // Public: a person's digital ID card.  POST {t}
-import { people, assigns, exams } from './_lib/db.js';
-import { ok, fail, onlyMethods, body, readToken, tokenValidFor, rateLimited, sameOrigin } from './_lib/util.js';
-import { examBundle, dutyText, cardImageUrls } from './_lib/model.js';
+import { people, assigns, exams } from '../_lib/db.js';
+import { ok, fail, onlyMethods, body, readToken, tokenValidFor, rateLimited, sameOrigin } from '../_lib/util.js';
+import { examBundle, dutyText, cardImageUrls } from '../_lib/model.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['POST'])) return;

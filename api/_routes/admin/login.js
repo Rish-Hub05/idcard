@@ -1,4 +1,4 @@
-import { ok, fail, onlyMethods, body, passwordMatches, makeAdminCookie, clearAdminCookie, isAdmin, rateLimited, audit, sameOrigin } from '../_lib/util.js';
+import { ok, fail, onlyMethods, body, passwordMatches, makeAdminCookie, clearAdminCookie, isAdmin, rateLimited, audit, sameOrigin } from '../../_lib/util.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['GET', 'POST', 'DELETE'])) return;

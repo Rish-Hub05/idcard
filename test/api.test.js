@@ -3,12 +3,12 @@ process.env.DB_MOCK = '1'; process.env.CLOUDINARY_MOCK = '1';
 process.env.ADMIN_PASSWORD = 'test-password-123'; process.env.SESSION_SECRET = 'x'.repeat(40);
 process.env.DATA_KEY = 'a'.repeat(64);
 import assert from 'node:assert/strict';
-const imp = (p) => import(new URL('../api/' + p, import.meta.url)).then((m) => m.default);
+const router = (await import(new URL('../api/index.js', import.meta.url))).default;
 const { mockDb } = await import('../api/_lib/mockdb.js');
 let cookie = '', chk = '';
 async function call(path, { method = 'GET', body, query = {}, headers = {}, ip = '1.1.1.1' } = {}) {
-  const h = await imp(path);
-  const req = { method, body, query, headers: { host: 'x.test', 'x-jv': '1', cookie: [cookie, chk].filter(Boolean).join('; '), 'x-forwarded-for': ip, ...headers }, socket: {} };
+  const h = router;
+  const req = { method, body, query: { ...query, __r: path.replace(/\.js$/, '') }, headers: { host: 'x.test', 'x-jv': '1', cookie: [cookie, chk].filter(Boolean).join('; '), 'x-forwarded-for': ip, ...headers }, socket: {} };
   let status = 200, out = '', hdr = {};
   const res = { set statusCode(v) { status = v; }, get statusCode() { return status; }, setHeader(k, v) { hdr[k.toLowerCase()] = v; }, end(b) { out = b; } };
   await h(req, res);

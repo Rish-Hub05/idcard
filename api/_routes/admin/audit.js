@@ -1,6 +1,6 @@
 // Admin: recent activity log.
-import { getDb } from '../_lib/db.js';
-import { ok, fail, onlyMethods, requireAdmin } from '../_lib/util.js';
+import { getDb } from '../../_lib/db.js';
+import { ok, fail, onlyMethods, requireAdmin } from '../../_lib/util.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['GET'])) return;

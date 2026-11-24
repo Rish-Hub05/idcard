@@ -6,10 +6,10 @@
 //  POST {action:'mark'|'unmark', t, sid}                                     (staff only)
 //  POST {action:'search', q}        -> up to 10 matches with their tokens    (staff only)
 //  POST {action:'summary'}          -> present/expected per shift            (staff only)
-import { people, assigns, exams } from './_lib/db.js';
+import { people, assigns, exams } from '../_lib/db.js';
 import { ok, fail, onlyMethods, body, clean, readToken, tokenValidFor, rateLimited, makeCheckerCookie, clearCheckerCookie, checkerExam, pinMatches,
-  personPhotoUrl, makeToken, audit, sameOrigin } from './_lib/util.js';
-import { examBundle, dutyText } from './_lib/model.js';
+  personPhotoUrl, makeToken, audit, sameOrigin } from '../_lib/util.js';
+import { examBundle, dutyText } from '../_lib/model.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['POST'])) return;

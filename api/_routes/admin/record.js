@@ -1,7 +1,7 @@
 // Admin: save (PUT) / delete (DELETE) one person, or POST ?action=resetLinks.   ?rid=...&exam=...
-import { people, assigns } from '../_lib/db.js';
-import { ok, fail, onlyMethods, requireAdmin, body, clean, digits, checkPhotoDataUrl, uploadImage, deleteImage, setAadhaar, aadhaarHash, validAadhaar, audit } from '../_lib/util.js';
-import { PERSON_TEXT, SELF_FIELDS, cleanDuties, adminView } from '../_lib/model.js';
+import { people, assigns } from '../../_lib/db.js';
+import { ok, fail, onlyMethods, requireAdmin, body, clean, digits, checkPhotoDataUrl, uploadImage, deleteImage, setAadhaar, aadhaarHash, validAadhaar, audit } from '../../_lib/util.js';
+import { PERSON_TEXT, SELF_FIELDS, cleanDuties, adminView } from '../../_lib/model.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['PUT', 'DELETE', 'POST'])) return;

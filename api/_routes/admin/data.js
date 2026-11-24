@@ -1,7 +1,7 @@
 // Admin: everything the dashboard needs for one exam.  GET ?exam=<id>
-import { people, assigns, getMeta } from '../_lib/db.js';
-import { ok, fail, onlyMethods, requireAdmin } from '../_lib/util.js';
-import { migrate, listExams, resolveExam, adminView, REG_KEYS } from '../_lib/model.js';
+import { people, assigns, getMeta } from '../../_lib/db.js';
+import { ok, fail, onlyMethods, requireAdmin } from '../../_lib/util.js';
+import { migrate, listExams, resolveExam, adminView, REG_KEYS } from '../../_lib/model.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['GET'])) return;

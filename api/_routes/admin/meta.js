@@ -1,7 +1,7 @@
 // Admin: save design settings, centres or shifts for one exam.  PUT ?key=settings|centres|sessions&exam=<id>
-import { setMeta, getMeta } from '../_lib/db.js';
-import { ok, fail, onlyMethods, requireAdmin, body } from '../_lib/util.js';
-import { REG_KEYS } from '../_lib/model.js';
+import { setMeta, getMeta } from '../../_lib/db.js';
+import { ok, fail, onlyMethods, requireAdmin, body } from '../../_lib/util.js';
+import { REG_KEYS } from '../../_lib/model.js';
 
 const KEYS = ['settings', 'centres', 'sessions'];
 export default async function handler(req, res) {

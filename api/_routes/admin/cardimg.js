@@ -1,7 +1,7 @@
 // Admin: store the rendered front/back images of a person's ID card (for their digital card link).
 //  POST ?rid=&exam=  {front: dataURL, back?: dataURL}     DELETE ?rid=&exam=
-import { assigns, people } from '../_lib/db.js';
-import { ok, fail, onlyMethods, requireAdmin, body, clean, checkPhotoDataUrl, uploadImage, deleteImage } from '../_lib/util.js';
+import { assigns, people } from '../../_lib/db.js';
+import { ok, fail, onlyMethods, requireAdmin, body, clean, checkPhotoDataUrl, uploadImage, deleteImage } from '../../_lib/util.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['POST', 'DELETE'])) return;

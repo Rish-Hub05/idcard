@@ -1,6 +1,6 @@
 // Public: what the registration form needs (no personal data).
-import { getMeta } from './_lib/db.js';
-import { ok, fail, onlyMethods } from './_lib/util.js';
+import { getMeta } from '../_lib/db.js';
+import { ok, fail, onlyMethods } from '../_lib/util.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['GET'])) return;

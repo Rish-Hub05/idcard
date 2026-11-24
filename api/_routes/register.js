@@ -1,7 +1,7 @@
 // Public: self-registration with photo.
-import { people, getMeta, nextSeq } from './_lib/db.js';
-import { ensureKeyMatches, ok, fail, onlyMethods, body, validatePerson, uploadImage, rateLimited, makeToken, setAadhaar, aadhaarHash, audit, sameOrigin } from './_lib/util.js';
-import { newId } from './_lib/model.js';
+import { people, getMeta, nextSeq } from '../_lib/db.js';
+import { ensureKeyMatches, ok, fail, onlyMethods, body, validatePerson, uploadImage, rateLimited, makeToken, setAadhaar, aadhaarHash, audit, sameOrigin } from '../_lib/util.js';
+import { newId } from '../_lib/model.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['POST'])) return;
@@ -10,7 +10,7 @@ export default async function handler(req, res) {
     if (await rateLimited(req, 'reg', 8, 10 * 60 * 1000)) return fail(res, 429, 'Too many attempts. Please wait a few minutes and try again.');
     if (await rateLimited(req, 'reg-all', 600, 60 * 60 * 1000, false)) return fail(res, 429, 'The form is very busy. Please try again in a little while.');
     await ensureKeyMatches();
-    await (await import('./_lib/model.js')).migrate();
+    await (await import('../_lib/model.js')).migrate();
     const b = await body(req);
     if (b.website) return ok(res, { ok: true, id: '' }); // honeypot
 

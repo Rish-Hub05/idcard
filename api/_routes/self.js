@@ -1,10 +1,10 @@
 // Public: a registered person checks their status and corrects their own details.
-//  POST {action:'find', id, mobile, dob}  -> {token, data}
+//  POST {action:'find', mobile, dob}      -> {token, data}  (or {choices} if several people match)
 //  POST {action:'load', token}             -> {token, data}
 //  POST {action:'save', token, ...fields, photo?(optional data URL), consent:true}
-import { people, assigns, getMeta } from './_lib/db.js';
+import { people, assigns, getMeta } from '../_lib/db.js';
 import { ensureKeyMatches, ok, fail, onlyMethods, body, clean, digits, validatePerson, uploadImage, deleteImage, rateLimited, makeToken, readToken, tokenValidFor,
-  setAadhaar, aadhaarHash, personPhotoUrl, audit, sameOrigin } from './_lib/util.js';
+  setAadhaar, aadhaarHash, personPhotoUrl, audit, sameOrigin } from '../_lib/util.js';
 
 const STATUS_TEXT = { new: 'Waiting for review', edited: 'Waiting for review (corrected)', reviewed: 'Approved', rejected: 'Needs correction' };
 async function pub(p) {
@@ -22,7 +22,7 @@ export default async function handler(req, res) {
   try {
     if (!sameOrigin(req)) return fail(res, 403, 'Blocked request');
     await ensureKeyMatches();
-    await (await import('./_lib/model.js')).migrate();
+    await (await import('../_lib/model.js')).migrate();
     const b = await body(req);
     const settings = (await getMeta('settings', {})) || {};
     if (settings.selfEdit === false) return fail(res, 403, 'Online corrections are turned off. Please contact the organiser to change your details.');
@@ -30,15 +30,21 @@ export default async function handler(req, res) {
 
     if (b.action === 'find') {
       if (await rateLimited(req, 'find', 8, 15 * 60 * 1000)) return fail(res, 429, 'Too many attempts. Try again in 15 minutes.');
-      const id = clean(b.id, 30).toUpperCase().replace(/\s+/g, '');
+      if (await rateLimited(req, 'find-all', 300, 60 * 60 * 1000, false)) return fail(res, 429, 'Too many lookups right now. Please try again in a while.');
       const mobile = digits(b.mobile).replace(/^91(?=\d{10}$)/, '');
       const dob = clean(b.dob, 10);
-      const p = id ? await col.findOne({ id }) : null;
-      if (!p || p.source !== 'self' || p.mobile !== mobile || p.dob !== dob) {
-        await audit(req, 'self-find-failed', { id });
-        return fail(res, 404, 'No registration matches these details. Check your registration number, mobile number and date of birth.');
+      if (mobile.length !== 10 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return fail(res, 400, 'Enter your 10-digit mobile number and date of birth.');
+      const found = (await col.find({ mobile, dob }).toArray()).filter((p) => p.source === 'self');
+      if (!found.length) {
+        await audit(req, 'self-find-failed', { mobile: 'XXXXXX' + mobile.slice(-4) });
+        return fail(res, 404, 'No registration matches this mobile number and date of birth. Check both and try again.');
       }
-      return ok(res, { ok: true, token: makeToken('edit', p.rid, p.tokenVer || 0), data: await pub(p) });
+      if (found.length === 1) {
+        const p = found[0];
+        return ok(res, { ok: true, token: makeToken('edit', p.rid, p.tokenVer || 0), data: await pub(p) });
+      }
+      // same mobile + date of birth used by more than one person: let them pick by name
+      return ok(res, { ok: true, choices: found.map((p) => ({ name: p.name, id: p.id, token: makeToken('edit', p.rid, p.tokenVer || 0) })) });
     }
 
     if (await rateLimited(req, 'self', 40, 15 * 60 * 1000)) return fail(res, 429, 'Too many attempts. Try again later.');

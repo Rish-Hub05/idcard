@@ -113,6 +113,10 @@ Vercel deploys automatically. The first time you open `/admin` after this update
 
 **Keep private:** `.env`, the Atlas credentials file and the Cloudinary URL. Never commit them; `.gitignore` already excludes `.env`.
 
+## Hobby plan note
+
+Vercel's free (Hobby) plan allows at most 12 serverless functions. This project uses **one** (`api/index.js`), which handles every API route.
+
 ## Local testing
 
 ```bash

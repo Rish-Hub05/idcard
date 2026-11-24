@@ -3,9 +3,9 @@
 //  POST {name, copyFrom?, copyCentres?, copySessions?}  -> create
 //  PUT  {id, name?, archived?, pin?}                   -> update (pin '' removes check-in PIN)
 //  DELETE ?id=                      -> delete the exam's centres, shifts, duties, cards, check-ins
-import { exams, assigns, getMeta, setMeta, meta } from '../_lib/db.js';
-import { ok, fail, onlyMethods, requireAdmin, body, clean, hashPin, deleteImage, audit } from '../_lib/util.js';
-import { listExams, newId, migrate } from '../_lib/model.js';
+import { exams, assigns, getMeta, setMeta, meta } from '../../_lib/db.js';
+import { ok, fail, onlyMethods, requireAdmin, body, clean, hashPin, deleteImage, audit } from '../../_lib/util.js';
+import { listExams, newId, migrate } from '../../_lib/model.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['GET', 'POST', 'PUT', 'DELETE'])) return;
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
         if (pin && !/^\d{6,10}$/.test(pin)) return fail(res, 400, 'PIN must be 6 to 10 digits');
         if (pin) {
           // a PIN must be unique across active exams, because staff log in with the PIN alone
-          const { pinMatches } = await import('../_lib/util.js');
+          const { pinMatches } = await import('../../_lib/util.js');
           for (const o of await col.find({}).toArray()) if (o._id !== id && !o.archived && pinMatches(pin, o.pinHash)) return fail(res, 400, 'Another exam already uses this PIN');
         }
         $set.pinHash = pin ? hashPin(pin) : '';

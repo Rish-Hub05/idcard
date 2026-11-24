@@ -1,8 +1,8 @@
 // Read-only viewer (password protected): sees registered people, centres and duties. Cannot change anything.
 //  POST {action:'login', password} | {action:'logout'} | {action:'data', exam?}
-import { people, assigns, getMeta } from './_lib/db.js';
-import { ok, fail, onlyMethods, body, clean, rateLimited, makeViewerCookie, clearViewerCookie, viewerSession, pinMatches, personPhotoUrl, audit, sameOrigin } from './_lib/util.js';
-import { migrate, listExams, examBundle } from './_lib/model.js';
+import { people, assigns, getMeta } from '../_lib/db.js';
+import { ok, fail, onlyMethods, body, clean, rateLimited, makeViewerCookie, clearViewerCookie, viewerSession, pinMatches, personPhotoUrl, audit, sameOrigin } from '../_lib/util.js';
+import { migrate, listExams, examBundle } from '../_lib/model.js';
 
 const STATUS = { new: 'Waiting for review', edited: 'Waiting for review', reviewed: 'Approved', rejected: 'Rejected' };
 

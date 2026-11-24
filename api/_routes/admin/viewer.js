@@ -1,8 +1,8 @@
 // Admin: manage the read-only viewer login.
 //  GET  -> {enabled, hasPassword, showMobile, showPhoto}
 //  PUT  {password?, enabled?, showMobile?, showPhoto?, logoutAll?}
-import { getMeta, setMeta } from '../_lib/db.js';
-import { ok, fail, onlyMethods, requireAdmin, body, hashPin, audit } from '../_lib/util.js';
+import { getMeta, setMeta } from '../../_lib/db.js';
+import { ok, fail, onlyMethods, requireAdmin, body, hashPin, audit } from '../../_lib/util.js';
 
 const pub = (v) => ({ enabled: !!v.enabled && !!v.hash, hasPassword: !!v.hash, showMobile: v.showMobile !== false, showPhoto: v.showPhoto !== false });
 export default async function handler(req, res) {

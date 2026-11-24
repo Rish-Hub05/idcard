@@ -23,14 +23,13 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
     if (url.pathname.startsWith('/api/')) {
-      const file = path.join(root, url.pathname.replace(/\/$/, '') + '.js');
-      if (!file.startsWith(path.join(root, 'api')) || path.basename(file).startsWith('_') || !fs.existsSync(file)) { res.statusCode = 404; return res.end('Not found'); }
+      // same as vercel.json: every /api/* call goes to api/index.js
       const chunks = []; let size = 0;
       for await (const c of req) { size += c.length; if (size > 4.5 * 1024 * 1024) { res.statusCode = 413; return res.end('Body too large (Vercel limit 4.5 MB)'); } chunks.push(c); }
       const raw = Buffer.concat(chunks).toString();
       req.body = (req.headers['content-type'] || '').includes('application/json') && raw ? JSON.parse(raw) : raw;
-      req.query = Object.fromEntries(url.searchParams);
-      const mod = await import(pathToFileURL(file).href);
+      req.query = { ...Object.fromEntries(url.searchParams), __r: url.pathname.replace(/^\/api\//, '') };
+      const mod = await import(pathToFileURL(path.join(root, 'api', 'index.js')).href);
       return await mod.default(req, res);
     }
     let p = path.join(root, 'public', decodeURIComponent(url.pathname));
