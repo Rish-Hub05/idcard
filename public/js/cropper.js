@@ -23,14 +23,17 @@
     const img=await loadImage(src);
     return new Promise(resolve=>{
       const wrap=document.createElement('div');wrap.className='pcrop';
-      wrap.innerHTML=`<div class="pc-box" role="dialog" aria-label="Adjust photo"><h3>${opt.title||'Adjust your photo'}</h3>
-        <div class="pc-hint">Drag to move · pinch or use the slider to zoom · keep the face inside the oval</div>
+      const L=Object.assign({title:'Adjust your photo',hint:'Drag to move · pinch or use the slider to zoom · keep the face inside the oval',rl:'⟲ Rotate',rr:'⟳ Rotate',reset:'Reset',zoom:'Zoom',bright:'Brightness',contrast:'Contrast',cancel:'Cancel',ok:'✓ Use this photo'},opt.labels||{});
+      if(opt.title)L.title=opt.title;
+      const E=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      wrap.innerHTML=`<div class="pc-box" role="dialog" aria-label="${E(L.title)}"><h3>${E(L.title)}</h3>
+        <div class="pc-hint">${E(L.hint)}</div>
         <div class="pc-stage"><canvas class="pc-img"></canvas><canvas class="pc-ov"></canvas></div>
-        <div class="pc-tools"><button type="button" data-a="rl">⟲ Rotate</button><button type="button" data-a="rr">⟳ Rotate</button><button type="button" data-a="reset">Reset</button></div>
-        <div class="pc-row"><span>Zoom</span><input type="range" class="pc-z" min="1" max="4" step="0.01" value="1"></div>
-        <div class="pc-row"><span>Brightness</span><input type="range" class="pc-b" min="-80" max="80" step="1" value="0"></div>
-        <div class="pc-row"><span>Contrast</span><input type="range" class="pc-c" min="-60" max="80" step="1" value="0"></div>
-        <div class="pc-btns"><button type="button" data-a="cancel">Cancel</button><button type="button" class="pc-ok" data-a="ok">✓ Use this photo</button></div></div>`;
+        <div class="pc-tools"><button type="button" data-a="rl">${E(L.rl)}</button><button type="button" data-a="rr">${E(L.rr)}</button><button type="button" data-a="reset">${E(L.reset)}</button></div>
+        <div class="pc-row"><span>${E(L.zoom)}</span><input type="range" class="pc-z" min="1" max="4" step="0.01" value="1"></div>
+        <div class="pc-row"><span>${E(L.bright)}</span><input type="range" class="pc-b" min="-80" max="80" step="1" value="0"></div>
+        <div class="pc-row"><span>${E(L.contrast)}</span><input type="range" class="pc-c" min="-60" max="80" step="1" value="0"></div>
+        <div class="pc-btns"><button type="button" data-a="cancel">${E(L.cancel)}</button><button type="button" class="pc-ok" data-a="ok">${E(L.ok)}</button></div></div>`;
       document.body.appendChild(wrap);
       const stage=wrap.querySelector('.pc-stage'),cI=wrap.querySelector('.pc-img'),cO=wrap.querySelector('.pc-ov');
       const zR=wrap.querySelector('.pc-z'),bR=wrap.querySelector('.pc-b'),cR=wrap.querySelector('.pc-c');

@@ -2,7 +2,9 @@
 //  POST {action:'find', mobile, dob}      -> {token, data}  (or {choices} if several people match)
 //  POST {action:'load', token}             -> {token, data}
 //  POST {action:'save', token, ...fields, photo?(optional data URL), consent:true}
-import { people, assigns, getMeta } from '../_lib/db.js';
+//  POST {action:'duties', token}           -> all upcoming duties (with maps + in-charge) for active exams
+import { people, assigns, exams, getMeta } from '../_lib/db.js';
+import { listExams, examBundle, dutyText } from '../_lib/model.js';
 import { ensureKeyMatches, ok, fail, onlyMethods, body, clean, digits, validatePerson, uploadImage, deleteImage, rateLimited, makeToken, readToken, tokenValidFor,
   setAadhaar, aadhaarHash, personPhotoUrl, audit, sameOrigin } from '../_lib/util.js';
 
@@ -13,7 +15,7 @@ async function pub(p) {
     id: p.id, name: p.name, father: p.father, mobile: p.mobile, dob: p.dob, gender: p.gender, blood: p.blood || '', email: p.email || '',
     address: p.address, policeStation: p.policeStation, photo: personPhotoUrl(p), aadhaarLast4: p.aadhaarLast4 || '',
     status: p.status || 'new', statusText: printed ? 'ID card printed' : (STATUS_TEXT[p.status] || 'Waiting for review'),
-    rejectReason: p.status === 'rejected' ? (p.rejectReason || '') : '', locked: printed,
+    rejectReason: p.status === 'rejected' ? (p.rejectReason || '') : '', locked: printed || p.source !== 'self', canEdit: p.source === 'self',
   };
 }
 
@@ -34,7 +36,7 @@ export default async function handler(req, res) {
       const mobile = digits(b.mobile).replace(/^91(?=\d{10}$)/, '');
       const dob = clean(b.dob, 10);
       if (mobile.length !== 10 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return fail(res, 400, 'Enter your 10-digit mobile number and date of birth.');
-      const found = (await col.find({ mobile, dob }).toArray()).filter((p) => p.source === 'self');
+      const found = (await col.find({ mobile, dob }).toArray());
       if (!found.length) {
         await audit(req, 'self-find-failed', { mobile: 'XXXXXX' + mobile.slice(-4) });
         return fail(res, 404, 'No registration matches this mobile number and date of birth. Check both and try again.');
@@ -54,8 +56,23 @@ export default async function handler(req, res) {
 
     if (b.action === 'load') return ok(res, { ok: true, token: b.token, data: await pub(p) });
 
+    if (b.action === 'duties') {
+      const out = [];
+      if (p.status !== 'rejected') {
+        for (const ex of (await listExams()).filter((e) => !e.archived)) {
+          const a = await (await assigns()).findOne({ _id: ex.id + ':' + p.rid });
+          if (!a || !(a.duties?.length || a.centre)) continue;
+          const bundle = await examBundle(ex.id);
+          const list = a.duties?.length ? a.duties : [{ sid: '', centre: a.centre }];
+          out.push({ exam: ex.name, duties: dutyText(list, bundle), card: a.cardFront ? makeToken('card', p.rid, p.tokenVer || 0, ex.id) : null });
+        }
+      }
+      return ok(res, { ok: true, name: p.name, id: p.id, status: p.status || 'new', exams: out });
+    }
+
     if (b.action === 'save') {
       const info = await pub(p);
+      if (p.source !== 'self') return fail(res, 403, 'Please contact the organiser to change your details.');
       if (info.locked) return fail(res, 423, 'Your ID card has already been printed, so details can no longer be changed here. Please contact the organiser.');
       const keepAadhaar = !digits(b.aadhaar);
       const { r, errors } = validatePerson(b, { requirePhoto: false, requireAadhaar: !keepAadhaar });

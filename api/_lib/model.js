@@ -78,7 +78,7 @@ export function adminView(p, a, examId) {
     checkins: a?.checkins || [],
     cardAt: a?.cardAt || null,
     tokens: {
-      edit: p.source === 'self' ? makeToken('edit', p.rid, ver) : null,
+      edit: makeToken('edit', p.rid, ver),
       card: examId ? makeToken('card', p.rid, ver, examId) : null,
       chk: examId ? makeToken('chk', p.rid, ver, examId) : null,
     },
@@ -93,7 +93,9 @@ export function dutyText(duties, bundle) {
   return (duties || []).map((d) => {
     const se = bundle.sessions.find((s) => s.sid === d.sid);
     const c = bundle.centres.find((x) => x.code === d.centre);
-    return { sid: d.sid, date: se?.date || '', shift: se?.name || '', start: se?.start || '', end: se?.end || '', centre: d.centre, centreName: c?.name || '', centreAddress: c?.address || '' };
+    const q = [c?.name, c?.address].filter(Boolean).join(', ');
+    return { sid: d.sid, date: se?.date || '', shift: se?.name || '', start: se?.start || '', end: se?.end || '', centre: d.centre, centreName: c?.name || '', centreAddress: c?.address || '',
+      incharge: c?.incharge || '', inchargeMobile: c?.mobile || '', maps: q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : '' };
   }).sort((x, y) => (x.date + x.start).localeCompare(y.date + y.start));
 }
 export const cardImageUrls = (a) => ({

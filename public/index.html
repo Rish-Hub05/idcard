@@ -62,27 +62,46 @@ input[name=name],input[name=father],input[name=policeStation],textarea[name=addr
 .hp{position:absolute;left:-9999px;height:0;overflow:hidden}
 .center{text-align:center;color:var(--mute);padding:40px 10px}
 footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
+.lang{position:absolute;right:12px;top:12px;display:flex;background:rgba(255,255,255,.18);border-radius:20px;padding:3px}
+.lang button{border:0;background:transparent;color:#fff;font:inherit;font-size:13px;font-weight:700;padding:5px 11px;border-radius:16px;cursor:pointer}
+.lang button.on{background:#fff;color:var(--c)}
+.top{position:relative;padding-top:52px}
+.toplinks{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:0 0 14px}
+.toplinks a{background:#fff;border:1px solid var(--line);border-radius:20px;padding:8px 14px;font-weight:700;font-size:14px;color:var(--c);text-decoration:none}
+.duty{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px}
+.duty .when{font-weight:800;font-size:16px}.duty .time{color:var(--mute);font-size:14px}
+.duty .cen{margin-top:8px;font-weight:700}.duty .addr{color:var(--mute);font-size:14px}
+.duty .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.duty .acts a{flex:1;text-align:center;text-decoration:none;border-radius:10px;padding:10px;font-weight:700;font-size:14px;border:1.5px solid var(--line);color:var(--ink);background:#fff;white-space:nowrap}
+.duty .acts a.map{background:var(--c);border-color:var(--c);color:#fff}
+.examh{font-size:15px;font-weight:800;margin:6px 0 0;color:var(--c)}
 </style>
 </head>
 <body>
-<div class="top"><img id="logo" hidden alt=""><h1 id="org">Registration</h1><div class="sub" id="subtitle"></div></div>
+<div class="top"><div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en">English</button><button type="button" data-lang="hi">हिंदी</button></div>
+  <img id="logo" hidden alt=""><h1 id="org">Registration</h1><div class="sub" id="subtitle"></div></div>
 <div class="strip" id="title">Registration</div>
 <main>
   <div class="ev" id="event"></div><div class="evd" id="eventDate"></div>
-  <div id="loading" class="center">Loading…</div>
+  <div id="loading" class="center" data-i18n="loading">Loading…</div>
   <div id="closed" class="center" hidden></div>
-  <div class="topedit" id="topEdit" hidden>Already registered? <a href="#" id="goEdit">Correct your details →</a></div>
+  <div class="toplinks" id="topEdit" hidden><span class="hint" style="width:100%;text-align:center" data-i18n="alreadyReg">Already registered?</span><a href="#" id="goDuties" data-i18n="seeDuties">📅 See my duties</a><a href="#" id="goEdit" data-i18n="correctDetails">✏️ Correct my details</a></div>
 
   <form id="findF" class="card" novalidate hidden>
-    <h2>Find your registration <span class="hint">/ अपना पंजीकरण खोजें</span></h2>
-    <div class="hint">Enter the mobile number and date of birth you used when registering.</div>
+    <h2 data-i18n="findTitle">Find your registration</h2>
+    <div class="hint" data-i18n="findHint">Enter the mobile number and date of birth you used when registering.</div>
     <div class="banner" id="findBanner"></div>
-    <label>Mobile number <span class="hi">/ मोबाइल</span></label><input name="mobile" inputmode="numeric" maxlength="14">
-    <label>Date of birth <span class="hi">/ जन्म तिथि</span></label><input name="dob" type="date">
-    <button class="go" type="submit" id="findGo" style="margin-top:16px">Find my registration</button>
+    <label data-i18n="mobile">Mobile number</label><input name="mobile" inputmode="numeric" maxlength="14">
+    <label data-i18n="dob">Date of birth</label><input name="dob" type="date">
+    <button class="go" type="submit" id="findGo" style="margin-top:16px" data-i18n="findBtn">Find my registration</button>
     <div id="findChoices" hidden></div>
-    <p style="text-align:center"><a href="/" class="lnk">← Back to new registration</a></p>
+    <p style="text-align:center"><a href="/" class="lnk" data-i18n="backNew">← Back to new registration</a></p>
   </form>
+
+  <div id="dutiesView" hidden>
+    <div class="card"><h2 id="dvName"></h2><div class="hint" id="dvId"></div><div id="dvBody"></div></div>
+    <p style="text-align:center"><a href="#" class="lnk" id="dvEdit" data-i18n="correctDetails">✏️ Correct my details</a> &nbsp;·&nbsp; <a href="/" class="lnk" data-i18n="home">Home</a></p>
+  </div>
 
   <form id="f" novalidate hidden>
     <div class="note" id="note" hidden></div>
@@ -90,203 +109,286 @@ footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
     <div class="banner" id="banner"></div>
 
     <div class="card">
-      <h2>Your photo <span class="hint">/ आपकी फोटो</span></h2>
-      <div class="photonote">
-        <b>📌 This photo will be printed on your ID card exactly as you upload it.</b>
-        <ul>
-          <li>Recent <b>passport-size</b> photo – only your face and shoulders</li>
-          <li>Face the camera, eyes open, <b>no sunglasses, cap or mask</b></li>
-          <li><b>Plain light background</b>, good light, not blurry</li>
-          <li>Only you in the photo – no group photos, selfies with filters or screenshots</li>
-        </ul>
-        <div class="hint">After choosing, you can crop, zoom, rotate and brighten it. / फोटो पहचान पत्र पर छपेगी – साफ़ पासपोर्ट साइज़ फोटो लगाएँ।</div>
-      </div>
+      <h2 data-i18n="yourPhoto">Your photo</h2>
+      <div class="photonote" data-i18n-html="photoNote"></div>
       <div data-f="photo">
-        <div class="ph" id="phBtn" style="margin-top:12px"><div class="box" id="phBox">📷</div><div class="t"><b id="phText">Take or upload photo</b><span>Tap here · फोटो खींचें या चुनें</span></div></div>
+        <div class="ph" id="phBtn" style="margin-top:12px"><div class="box" id="phBox">📷</div><div class="t"><b id="phText" data-i18n="phTake">Take or upload photo</b><span data-i18n="phTap">Tap here</span></div></div>
         <input type="file" id="phFile" accept="image/*" hidden>
-        <button type="button" class="btn2" id="phAdjust" hidden style="margin-top:10px">✂️ Crop / adjust photo</button>
+        <button type="button" class="btn2" id="phAdjust" hidden style="margin-top:10px" data-i18n="phAdjust">✂️ Crop / adjust photo</button>
         <div id="phWarn" hidden style="margin-top:10px;background:#fff7e6;border:1px solid #f5d38a;color:#7a4b00;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600"></div>
         <div class="err"></div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Personal details <span class="hint">/ व्यक्तिगत जानकारी</span></h2>
-      <div data-f="name"><label>Full name <span class="hi">/ पूरा नाम</span> <span class="req">*</span></label><input name="name" autocomplete="name" maxlength="80"><div class="err"></div></div>
-      <div data-f="father"><label>Father's name <span class="hi">/ पिता का नाम</span> <span class="req">*</span></label><input name="father" maxlength="80"><div class="err"></div></div>
+      <h2 data-i18n="personal">Personal details</h2>
+      <div data-f="name"><label><span data-i18n="name">Full name</span> <span class="req">*</span></label><input name="name" autocomplete="name" maxlength="80"><div class="err"></div></div>
+      <div data-f="father"><label><span data-i18n="father">Father's name</span> <span class="req">*</span></label><input name="father" maxlength="80"><div class="err"></div></div>
       <div class="row2">
-        <div data-f="mobile"><label>Mobile number <span class="hi">/ मोबाइल</span> <span class="req">*</span></label><input name="mobile" inputmode="numeric" autocomplete="tel" maxlength="14" placeholder="10 digits"><div class="err"></div></div>
-        <div data-f="dob"><label>Date of birth <span class="hi">/ जन्म तिथि</span> <span class="req">*</span></label><input name="dob" type="date"><div class="err"></div></div>
+        <div data-f="mobile"><label><span data-i18n="mobile">Mobile number</span> <span class="req">*</span></label><input name="mobile" inputmode="numeric" autocomplete="tel" maxlength="14" data-i18n-ph="mobilePh" placeholder="10 digits"><div class="err"></div></div>
+        <div data-f="dob"><label><span data-i18n="dob">Date of birth</span> <span class="req">*</span></label><input name="dob" type="date"><div class="err"></div></div>
       </div>
-      <div data-f="aadhaar"><label>Aadhaar number <span class="hi">/ आधार संख्या</span> <span class="req">*</span></label><input name="aadhaar" inputmode="numeric" maxlength="14" placeholder="XXXX XXXX XXXX" autocomplete="off"><div class="err"></div></div>
-      <div data-f="gender"><label>Gender <span class="hi">/ लिंग</span> <span class="req">*</span></label>
-        <div class="gender"><label><input type="radio" name="gender" value="Male">Male / पुरुष</label><label><input type="radio" name="gender" value="Female">Female / महिला</label><label><input type="radio" name="gender" value="Other">Other / अन्य</label></div><div class="err"></div></div>
+      <div data-f="aadhaar"><label><span data-i18n="aadhaar" id="aadLbl">Aadhaar number</span> <span class="req" id="aadReq">*</span></label><input name="aadhaar" inputmode="numeric" maxlength="14" placeholder="XXXX XXXX XXXX" autocomplete="off"><div class="err"></div></div>
+      <div data-f="gender"><label><span data-i18n="gender">Gender</span> <span class="req">*</span></label>
+        <div class="gender"><label><input type="radio" name="gender" value="Male"><span data-i18n="male">Male</span></label><label><input type="radio" name="gender" value="Female"><span data-i18n="female">Female</span></label><label><input type="radio" name="gender" value="Other"><span data-i18n="other">Other</span></label></div><div class="err"></div></div>
       <div class="row2">
-        <div data-f="blood"><label>Blood group <span class="hi">(optional)</span></label><select name="blood"><option value="">—</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select><div class="err"></div></div>
-        <div data-f="email"><label>Email <span class="hi">(optional)</span></label><input name="email" type="email" autocomplete="email" maxlength="100"><div class="err"></div></div>
+        <div data-f="blood"><label><span data-i18n="blood">Blood group</span> <span class="hi" data-i18n="optional">(optional)</span></label><select name="blood"><option value="">—</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select><div class="err"></div></div>
+        <div data-f="email"><label><span data-i18n="email">Email</span> <span class="hi" data-i18n="optional">(optional)</span></label><input name="email" type="email" autocomplete="email" maxlength="100"><div class="err"></div></div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Address <span class="hint">/ पता</span></h2>
-      <div data-f="address"><label>Full address <span class="req">*</span></label><textarea name="address" maxlength="250" autocomplete="street-address"></textarea><div class="err"></div></div>
-      <div data-f="policeStation"><label>Police station <span class="hi">/ थाना</span> <span class="req">*</span></label><input name="policeStation" maxlength="60"><div class="err"></div></div>
+      <h2 data-i18n="addressH">Address</h2>
+      <div data-f="address"><label><span data-i18n="address">Full address</span> <span class="req">*</span></label><textarea name="address" maxlength="250" autocomplete="street-address"></textarea><div class="err"></div></div>
+      <div data-f="policeStation"><label><span data-i18n="ps">Police station (thana)</span> <span class="req">*</span></label><input name="policeStation" maxlength="60"><div class="err"></div></div>
     </div>
 
     <div class="card">
-      <div data-f="consent"><label class="consent"><input type="checkbox" name="consent"> <span>I confirm these details are correct. I agree that <b id="orgName2">the organiser</b> may use my details, Aadhaar number and photo only to issue my ID card and verify me for exam duty. <span class="hi">/ मैं पुष्टि करता/करती हूँ कि जानकारी सही है।</span></span></label><div class="err"></div></div>
+      <div data-f="consent"><label class="consent"><input type="checkbox" name="consent"> <span id="consentTxt"></span></label><div class="err"></div></div>
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <button class="go" id="go" type="submit">Submit registration / जमा करें</button>
+      <button class="go" id="go" type="submit" data-i18n="submit">Submit registration</button>
     </div>
   </form>
 
   <div id="done" class="card done" hidden>
     <div class="tick">✓</div>
-    <h2 style="font-size:22px" id="doneTitle">Registration received</h2>
-    <div class="hint" id="doneHi">पंजीकरण सफल रहा</div>
+    <h2 style="font-size:22px" id="doneTitle" data-i18n="doneTitle">Registration received</h2>
     <div class="rid" id="doneId"></div>
-    <p class="hint" style="font-size:15px" id="doneMsg">Save this registration number. The organiser will review your details and contact you with your ID card.</p>
+    <p class="hint" style="font-size:15px" id="doneMsg" data-i18n="doneMsg">Save this registration number. The organiser will review your details and contact you with your ID card.</p>
     <div id="doneEdit" hidden style="text-align:left;background:#f8fafc;border-radius:10px;padding:12px;margin:10px 0">
-      <b>Made a mistake?</b> <span class="hint">Use this link to correct your details (until your ID card is printed). Save it or send it to yourself.</span>
-      <div class="linkrow"><input id="editUrl" readonly><button class="btn2" type="button" id="copyEdit">Copy</button></div>
-      <div style="margin-top:8px"><a class="btn2" id="waEdit" target="_blank" rel="noopener">Send to my WhatsApp</a></div>
+      <b data-i18n="mistake">Made a mistake?</b> <span class="hint" data-i18n="mistakeHint">Use this link to correct your details or see your duties later. Save it or send it to yourself.</span>
+      <div class="linkrow"><input id="editUrl" readonly><button class="btn2" type="button" id="copyEdit" data-i18n="copy">Copy</button></div>
+      <div style="margin-top:8px"><a class="btn2" id="waEdit" target="_blank" rel="noopener" data-i18n="sendWa">Send to my WhatsApp</a></div>
     </div>
-    <button class="go" type="button" onclick="location.href='/'" style="background:#fff;color:var(--ink);border:1.5px solid var(--line)">Register another person</button>
+    <button class="go" type="button" id="againBtn" style="background:#fff;color:var(--ink);border:1.5px solid var(--line)" data-i18n="again">Register another person</button>
   </div>
   <footer id="foot"></footer>
 </main>
-
 <script src="/js/cropper.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let photoData=null;let CFG={};let editToken=null;let editData=null;
+/* ================= language (English / हिंदी) ================= */
+const T={
+en:{loading:'Loading…',loadFail:'Could not load the form. Check your internet and refresh.',alreadyReg:'Already registered?',seeDuties:'📅 See my duties',correctDetails:'✏️ Correct my details',home:'Home',
+ findTitle:'Find your registration',findHint:'Enter the mobile number and date of birth you used when registering.',findBtn:'Find my registration',searching:'Searching…',backNew:'← Back to new registration',
+ findNeed:'Enter your 10-digit mobile number and date of birth.',notFound:'No registration matches this mobile number and date of birth. Check both and try again.',chooseYours:'More than one registration uses this mobile number. Choose yours:',
+ yourPhoto:'Your photo',phTake:'Take or upload photo',phTap:'Tap here to take a photo or choose one',phAdjust:'✂️ Crop / adjust photo',phAdded:'Photo added ✓ (tap to choose another)',phCurrent:'Current photo (tap to change)',
+ photoNote:'<b>📌 This photo will be printed on your ID card exactly as you upload it.</b><ul><li>Recent <b>passport-size</b> photo – only your face and shoulders</li><li>Face the camera, eyes open, <b>no sunglasses, cap or mask</b></li><li><b>Plain light background</b>, good light, not blurry</li><li>Only you in the photo – no group photos, filtered selfies or screenshots</li></ul><div class="hint">After choosing, you can crop, zoom, rotate and brighten it.</div>',
+ personal:'Personal details',name:'Full name',father:"Father's name",mobile:'Mobile number',mobilePh:'10 digits',dob:'Date of birth',aadhaar:'Aadhaar number',aadhaarEdit:'Aadhaar number – only if it was wrong',aadKeep:'Leave blank to keep XXXX XXXX ',
+ gender:'Gender',male:'Male',female:'Female',other:'Other',blood:'Blood group',optional:'(optional)',email:'Email',addressH:'Address',address:'Full address',ps:'Police station (thana)',
+ consent:'I confirm these details are correct. I agree that <b>{org}</b> may use my details, Aadhaar number and photo only to issue my ID card and verify me for exam duty.',
+ submit:'Submit registration',save:'Save changes',submitting:'Submitting… please wait',fixFields:'Please fix the highlighted fields.',submitFail:'Could not submit. Please try again.',
+ doneTitle:'Registration received',doneMsg:'Save this registration number. The organiser will review your details and contact you with your ID card.',savedTitle:'Changes saved',savedMsg:'Your corrected details have been sent to the organiser.',
+ mistake:'Made a mistake?',mistakeHint:'Use this link to correct your details or see your duties later. Save it or send it to yourself.',copy:'Copy',copied:'Copied ✓',sendWa:'Send to my WhatsApp',again:'Register another person',
+ correctTitle:'Correct your registration',editInfo:'Registration <b>{id}</b> · Status: <b>{st}</b><br>Change what is wrong and press <b>Save changes</b>.',rejInfo:'Registration <b>{id}</b> needs correction:<br><b>{r}</b><br>Fix this and press <b>Save changes</b>.',
+ lockedInfo:'Your ID card (<b>{id}</b>) has already been printed, so details can\'t be changed here. Please contact the organiser.',noEditInfo:'Your details were entered by the organiser. Please contact them to change anything.',
+ st_new:'Waiting for review',st_edited:'Waiting for review',st_reviewed:'Approved',st_rejected:'Needs correction',st_printed:'ID card printed',
+ e_photo:'Please add your photo',e_name:'Enter your full name',e_father:"Enter your father's name",e_mobile:'Enter a valid 10-digit mobile number',e_dob:'Enter date of birth',e_dob2:'Check the date of birth',
+ e_aad12:'Aadhaar must be 12 digits',e_aad:'This Aadhaar number is not valid. Please check it.',e_aadDup:'This Aadhaar number is already registered. Use “Correct my details” above.',e_gender:'Choose gender',e_address:'Enter your address',e_ps:'Enter your police station',e_email:'Check the email address',e_consent:'Please tick this box to continue',
+ e_img:'Please choose an image file',e_big:'This file is too large. Choose a photo under 15 MB.',e_read:'Could not read this photo. Try another one.',
+ q_dark:'The photo looks too dark. Take it in good light.',q_bright:'The photo looks too bright / washed out.',q_contrast:'The photo has very low contrast – is the face clearly visible?',q_blur:'The photo looks blurry. Hold the phone steady and tap to focus.',q_noface:'No face found. Use a passport-style photo with your face clearly visible.',q_many:'More than one face found. Use a photo of only yourself.',q_cont:'You can still continue, but a clear photo avoids rejection.',
+ crop:{title:'Crop your photo',hint:'Drag to move · pinch or use the slider to zoom · keep the face inside the oval',rl:'⟲ Rotate',rr:'⟳ Rotate',reset:'Reset',zoom:'Zoom',bright:'Brightness',contrast:'Contrast',cancel:'Cancel',ok:'✓ Use this photo'},
+ myDuties:'My duties',noDuties:'No duty has been given to you yet. Please check again later.',rejectedNo:'Your registration needs correction before duties can be given. Use “Correct my details”.',
+ shift:'Shift',reach:'Exam centre',incharge:'Centre in-charge',maps:'📍 Open in Google Maps',call:'📞 Call in-charge',myCard:'📱 My ID card',examDay:'Exam day',waMsg:'My registration {id} – link to correct details / see duties: {u}'},
+hi:{loading:'लोड हो रहा है…',loadFail:'फॉर्म नहीं खुला। इंटरनेट जाँचें और पेज दोबारा खोलें।',alreadyReg:'पहले से पंजीकरण किया है?',seeDuties:'📅 मेरी ड्यूटी देखें',correctDetails:'✏️ मेरी जानकारी सुधारें',home:'मुख्य पेज',
+ findTitle:'अपना पंजीकरण खोजें',findHint:'पंजीकरण के समय दिया गया मोबाइल नंबर और जन्म तिथि भरें।',findBtn:'मेरा पंजीकरण खोजें',searching:'खोज रहे हैं…',backNew:'← नया पंजीकरण',
+ findNeed:'10 अंकों का मोबाइल नंबर और जन्म तिथि भरें।',notFound:'इस मोबाइल नंबर और जन्म तिथि से कोई पंजीकरण नहीं मिला। दोनों जाँच कर फिर से कोशिश करें।',chooseYours:'इस मोबाइल नंबर से एक से ज़्यादा पंजीकरण हैं। अपना नाम चुनें:',
+ yourPhoto:'आपकी फोटो',phTake:'फोटो खींचें या अपलोड करें',phTap:'फोटो खींचने या चुनने के लिए यहाँ दबाएँ',phAdjust:'✂️ फोटो काटें / ठीक करें',phAdded:'फोटो लग गई ✓ (दूसरी चुनने के लिए दबाएँ)',phCurrent:'अभी की फोटो (बदलने के लिए दबाएँ)',
+ photoNote:'<b>📌 यह फोटो आपके पहचान पत्र (ID कार्ड) पर वैसे ही छपेगी जैसी आप अपलोड करेंगे।</b><ul><li>हाल ही की <b>पासपोर्ट साइज़</b> फोटो – सिर्फ़ चेहरा और कंधे</li><li>कैमरे की ओर देखें, आँखें खुली, <b>चश्मा, टोपी या मास्क नहीं</b></li><li><b>सादा हल्के रंग का पीछे का भाग</b>, अच्छी रोशनी, धुंधली नहीं</li><li>फोटो में सिर्फ़ आप – ग्रुप फोटो, फ़िल्टर वाली सेल्फ़ी या स्क्रीनशॉट नहीं</li></ul><div class="hint">चुनने के बाद आप फोटो को काट, बड़ा, घुमा और चमकीला कर सकते हैं।</div>',
+ personal:'व्यक्तिगत जानकारी',name:'पूरा नाम',father:'पिता का नाम',mobile:'मोबाइल नंबर',mobilePh:'10 अंक',dob:'जन्म तिथि',aadhaar:'आधार संख्या',aadhaarEdit:'आधार संख्या – सिर्फ़ अगर गलत थी',aadKeep:'वही रखने के लिए खाली छोड़ें XXXX XXXX ',
+ gender:'लिंग',male:'पुरुष',female:'महिला',other:'अन्य',blood:'ब्लड ग्रुप',optional:'(वैकल्पिक)',email:'ईमेल',addressH:'पता',address:'पूरा पता',ps:'थाना',
+ consent:'मैं पुष्टि करता/करती हूँ कि यह जानकारी सही है। मैं सहमत हूँ कि <b>{org}</b> मेरी जानकारी, आधार संख्या और फोटो का उपयोग केवल मेरा पहचान पत्र बनाने और परीक्षा ड्यूटी में मेरी पहचान के लिए करेगा।',
+ submit:'पंजीकरण जमा करें',save:'बदलाव सहेजें',submitting:'जमा हो रहा है… कृपया रुकें',fixFields:'कृपया लाल रंग वाले भाग ठीक करें।',submitFail:'जमा नहीं हुआ। कृपया फिर से कोशिश करें।',
+ doneTitle:'पंजीकरण मिल गया',doneMsg:'यह पंजीकरण संख्या सँभाल कर रखें। आयोजक आपकी जानकारी जाँचेंगे और पहचान पत्र के लिए संपर्क करेंगे।',savedTitle:'बदलाव सहेजे गए',savedMsg:'आपकी सुधारी गई जानकारी आयोजक को भेज दी गई है।',
+ mistake:'कुछ गलत भर दिया?',mistakeHint:'इस लिंक से बाद में जानकारी सुधारें या अपनी ड्यूटी देखें। इसे सँभाल कर रखें या खुद को भेजें।',copy:'कॉपी',copied:'कॉपी हो गया ✓',sendWa:'मेरे WhatsApp पर भेजें',again:'दूसरे व्यक्ति का पंजीकरण',
+ correctTitle:'अपना पंजीकरण सुधारें',editInfo:'पंजीकरण <b>{id}</b> · स्थिति: <b>{st}</b><br>जो गलत है उसे बदलें और <b>बदलाव सहेजें</b> दबाएँ।',rejInfo:'पंजीकरण <b>{id}</b> में सुधार चाहिए:<br><b>{r}</b><br>इसे ठीक करें और <b>बदलाव सहेजें</b> दबाएँ।',
+ lockedInfo:'आपका पहचान पत्र (<b>{id}</b>) छप चुका है, इसलिए यहाँ बदलाव नहीं हो सकता। कृपया आयोजक से संपर्क करें।',noEditInfo:'आपकी जानकारी आयोजक ने भरी है। बदलाव के लिए उनसे संपर्क करें।',
+ st_new:'जाँच बाकी है',st_edited:'जाँच बाकी है',st_reviewed:'स्वीकृत',st_rejected:'सुधार चाहिए',st_printed:'पहचान पत्र छप गया',
+ e_photo:'कृपया अपनी फोटो लगाएँ',e_name:'अपना पूरा नाम भरें',e_father:'पिता का नाम भरें',e_mobile:'सही 10 अंकों का मोबाइल नंबर भरें',e_dob:'जन्म तिथि भरें',e_dob2:'जन्म तिथि जाँचें',
+ e_aad12:'आधार संख्या 12 अंकों की होनी चाहिए',e_aad:'यह आधार संख्या सही नहीं है। कृपया जाँचें।',e_aadDup:'यह आधार संख्या पहले से पंजीकृत है। ऊपर “मेरी जानकारी सुधारें” दबाएँ।',e_gender:'लिंग चुनें',e_address:'अपना पता भरें',e_ps:'अपना थाना भरें',e_email:'ईमेल पता जाँचें',e_consent:'आगे बढ़ने के लिए यह बॉक्स टिक करें',
+ e_img:'कृपया फोटो फ़ाइल चुनें',e_big:'फ़ाइल बहुत बड़ी है। 15 MB से छोटी फोटो चुनें।',e_read:'यह फोटो नहीं खुली। दूसरी फोटो चुनें।',
+ q_dark:'फोटो बहुत अँधेरी है। अच्छी रोशनी में खींचें।',q_bright:'फोटो बहुत ज़्यादा चमकीली है।',q_contrast:'फोटो बहुत फीकी है – क्या चेहरा साफ़ दिख रहा है?',q_blur:'फोटो धुंधली है। फ़ोन स्थिर रखें और फ़ोकस करें।',q_noface:'चेहरा नहीं मिला। साफ़ चेहरे वाली पासपोर्ट जैसी फोटो लगाएँ।',q_many:'एक से ज़्यादा चेहरे हैं। सिर्फ़ अपनी फोटो लगाएँ।',q_cont:'आप आगे बढ़ सकते हैं, पर साफ़ फोटो से अस्वीकृति नहीं होगी।',
+ crop:{title:'अपनी फोटो ठीक करें',hint:'खिसकाने के लिए खींचें · बड़ा करने के लिए दो उँगलियों या स्लाइडर का उपयोग करें · चेहरा गोले के अंदर रखें',rl:'⟲ घुमाएँ',rr:'⟳ घुमाएँ',reset:'पहले जैसा',zoom:'बड़ा',bright:'चमक',contrast:'कंट्रास्ट',cancel:'रद्द करें',ok:'✓ यह फोटो लगाएँ'},
+ myDuties:'मेरी ड्यूटी',noDuties:'अभी आपको कोई ड्यूटी नहीं मिली है। बाद में फिर देखें।',rejectedNo:'ड्यूटी मिलने से पहले आपके पंजीकरण में सुधार ज़रूरी है। “मेरी जानकारी सुधारें” दबाएँ।',
+ shift:'पाली',reach:'परीक्षा केंद्र',incharge:'केंद्र प्रभारी',maps:'📍 Google Maps पर देखें',call:'📞 प्रभारी को कॉल करें',myCard:'📱 मेरा पहचान पत्र',examDay:'परीक्षा दिवस',waMsg:'मेरा पंजीकरण {id} – जानकारी सुधारने / ड्यूटी देखने का लिंक: {u}'}};
+let LANG=(()=>{try{const s=localStorage.getItem('jv-lang');if(s)return s}catch(e){}return /^hi/i.test(navigator.language||'')?'hi':'en'})();
+const t=(k,v={})=>{let s=(T[LANG]&&T[LANG][k])??T.en[k]??k;if(typeof s==='string')for(const [a,b] of Object.entries(v))s=s.split('{'+a+'}').join(b);return s};
+function applyLang(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===LANG));
+  document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n)});
+  document.querySelectorAll('[data-i18n-html]').forEach(el=>{el.innerHTML=t(el.dataset.i18nHtml)});   // trusted, built-in text only
+  document.querySelectorAll('[data-i18n-ph]').forEach(el=>{el.placeholder=t(el.dataset.i18nPh)});
+  $('#consentTxt').innerHTML=t('consent',{org:esc(CFG.org||'')});
+  refreshDynamic();
+}
+document.querySelector('.lang').onclick=e=>{const b=e.target.closest('[data-lang]');if(!b)return;LANG=b.dataset.lang;try{localStorage.setItem('jv-lang',LANG)}catch(_){ }applyLang();if(!$('#dutiesView').hidden&&lastDuties)renderDuties(lastDuties)};
+/* ================= state ================= */
+let photoData=null,photoOriginal=null,CFG={},editToken=null,editData=null,findMode='edit',lastDuties=null,submitted=null;
+const api=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||t('submitFail'));e.status=r.status;e.errors=j.errors;throw e}return j};
+function refreshDynamic(){
+  if(editToken&&editData)fillEditBar();
+  const go=$('#go');if(!go.disabled)go.textContent=editToken?t('save'):t('submit');
+  if(photoData)$('#phText').textContent=t('phAdded');else if(editData&&editData.photo)$('#phText').textContent=t('phCurrent');
+  if(editToken&&editData){$('#aadLbl').textContent=t('aadhaarEdit');f.aadhaar.placeholder=t('aadKeep')+(editData.aadhaarLast4||'');$('#title').textContent=t('correctTitle')}
+  if(submitted){if(submitted.edit){$('#doneTitle').textContent=t('savedTitle');$('#doneMsg').textContent=t('savedMsg')}}
+  document.querySelectorAll('[data-f]').forEach(w=>{const e=w.querySelector('.err');if(e&&e.dataset.k)e.textContent=t(e.dataset.k)});
+}
 async function init(){
+  applyLang();
   let c;
-  try{const r=await fetch('/api/config');c=await r.json();if(!r.ok)throw 0}catch(e){$('#loading').textContent='Could not load the form. Check your internet and refresh.';return}
+  try{const r=await fetch('/api/config');c=await r.json();if(!r.ok)throw 0}catch(e){$('#loading').textContent=t('loadFail');return}
+  CFG=c;
   document.documentElement.style.setProperty('--c',c.color);document.documentElement.style.setProperty('--a',c.accent);
-  $('#org').textContent=c.org;$('#orgName2').textContent=c.org;$('#subtitle').textContent=c.subtitle;$('#title').textContent=c.title;
+  $('#org').textContent=c.org;$('#subtitle').textContent=c.subtitle;$('#title').textContent=c.title;
   $('#event').textContent=c.event;$('#eventDate').textContent=c.eventDate;$('#event').hidden=!c.event;$('#eventDate').hidden=!c.eventDate;document.title=c.title+' – '+c.org;
   if(c.logo){$('#logo').src=c.logo;$('#logo').hidden=false}
   $('#foot').textContent=c.org+(c.subtitle?' · '+c.subtitle:'');
-  $('#loading').hidden=true;
-  CFG=c;
-  const tok=new URLSearchParams(location.search).get('edit');
-  if(tok&&c.selfEdit){await loadEdit(tok);return}
+  $('#loading').hidden=true;applyLang();
+  const q=new URLSearchParams(location.search);const tok=q.get('edit');
+  if(tok&&c.selfEdit){if(q.get('view')==='duties')await showDuties(tok);else await loadEdit(tok);return}
   if(!c.open){$('#closed').hidden=false;$('#closed').textContent=c.closedNote;if(c.selfEdit){$('#topEdit').hidden=false}return}
   if(c.selfEdit)$('#topEdit').hidden=false;
   if(c.note){$('#note').hidden=false;$('#note').textContent=c.note}
   $('#f').hidden=false;
 }
-/* ---------- correcting an existing registration ---------- */
-$('#goEdit').onclick=e=>{e.preventDefault();$('#f').hidden=true;$('#closed').hidden=true;$('#topEdit').hidden=true;$('#note').hidden=true;$('#findF').hidden=false;window.scrollTo(0,0)};
+/* ================= find registration (correct details / see duties) ================= */
+function openFind(mode){findMode=mode;['#f','#closed','#topEdit','#note','#dutiesView'].forEach(s=>$(s).hidden=true);$('#findF').hidden=false;$('#findBanner').className='banner';
+  $('#findF h2').textContent=mode==='duties'?t('seeDuties'):t('findTitle');window.scrollTo(0,0)}
+$('#goEdit').onclick=e=>{e.preventDefault();openFind('edit')};
+$('#goDuties').onclick=e=>{e.preventDefault();openFind('duties')};
 $('#findF').onsubmit=async e=>{e.preventDefault();const F=$('#findF');const bn=$('#findBanner');bn.className='banner';
   const d={action:'find',mobile:F.mobile.value.replace(/\D/g,'').replace(/^91(?=\d{10}$)/,''),dob:F.dob.value};
-  if(d.mobile.length!==10||!d.dob){bn.className='banner e';bn.textContent='Enter your 10-digit mobile number and date of birth.';return}
-  $('#findChoices').hidden=true;const b=$('#findGo');b.disabled=true;b.textContent='Searching…';
-  try{const r=await fetch('/api/self',{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(j.error||'Not found');
-    if(j.choices){$('#findChoices').hidden=false;$('#findChoices').innerHTML='<div class="hint" style="margin:12px 0 6px">More than one registration uses this mobile number. Choose yours:</div>'+j.choices.map(c=>`<button type="button" class="btn2" style="display:block;width:100%;text-align:left;margin-top:6px" data-tok="${esc(c.token)}"><b>${esc(c.name)}</b> <span class="hint">${esc(c.id)}</span></button>`).join('');return}
+  if(d.mobile.length!==10||!d.dob){bn.className='banner e';bn.textContent=t('findNeed');return}
+  $('#findChoices').hidden=true;const b=$('#findGo');b.disabled=true;b.textContent=t('searching');
+  try{const j=await api('/api/self',d);
+    if(j.choices){$('#findChoices').hidden=false;$('#findChoices').innerHTML=`<div class="hint" style="margin:12px 0 6px">${esc(t('chooseYours'))}</div>`+j.choices.map(c=>`<button type="button" class="btn2" style="display:block;width:100%;text-align:left;margin-top:6px" data-tok="${esc(c.token)}"><b>${esc(c.name)}</b> <span class="hint">${esc(c.id)}</span></button>`).join('');return}
     openFound(j.token)}
-  catch(err){bn.className='banner e';bn.textContent=err.message}
-  finally{b.disabled=false;b.textContent='Find my registration'}};
-async function openFound(tok){history.replaceState(null,'','/?edit='+encodeURIComponent(tok));await loadEdit(tok)}
+  catch(err){bn.className='banner e';bn.textContent=err.status===404?t('notFound'):err.message}
+  finally{b.disabled=false;b.textContent=t('findBtn')}};
 $('#findChoices').onclick=e=>{const b=e.target.closest('[data-tok]');if(b)openFound(b.dataset.tok)};
+async function openFound(tok){if(findMode==='duties'){history.replaceState(null,'','/?edit='+encodeURIComponent(tok)+'&view=duties');await showDuties(tok)}else{history.replaceState(null,'','/?edit='+encodeURIComponent(tok));await loadEdit(tok)}}
+/* ================= my duties ================= */
+const MON={en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],hi:['जनवरी','फ़रवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर']};
+const WD={en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],hi:['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि']};
+const fdate=d=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return t('examDay');const [y,m,dd]=d.split('-').map(Number);const w=new Date(y,m-1,dd).getDay();return `${WD[LANG][w]}, ${dd} ${MON[LANG][m-1]} ${y}`};
+const ftime=x=>{if(!x)return '';const [h,m]=x.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`};
+async function showDuties(tok){
+  try{const j=await api('/api/self',{action:'duties',token:tok});editToken=null;lastDuties={...j,tok};renderDuties(lastDuties)}
+  catch(err){openFind('duties');$('#findBanner').className='banner e';$('#findBanner').textContent=err.message}}
+function renderDuties(j){
+  ['#f','#closed','#topEdit','#note','#findF'].forEach(s=>$(s).hidden=true);$('#dutiesView').hidden=false;$('#title').textContent=t('myDuties');
+  $('#dvName').textContent=j.name;$('#dvId').textContent=j.id;
+  let h='';
+  if(j.status==='rejected')h=`<div class="banner e" style="display:block;margin-top:10px">${esc(t('rejectedNo'))}</div>`;
+  else if(!j.exams.length)h=`<p class="hint" style="font-size:15px;margin-top:12px">${esc(t('noDuties'))}</p>`;
+  for(const ex of j.exams){
+    h+=`<div class="examh" style="margin-top:14px">${esc(ex.exam)}</div>`;
+    h+=ex.duties.map(d=>`<div class="duty"><div class="when">${esc(fdate(d.date))}</div>
+      <div class="time">${d.shift?esc(t('shift'))+': '+esc(d.shift):''}${d.start?' · '+esc(ftime(d.start))+(d.end?' – '+esc(ftime(d.end)):''):''}</div>
+      <div class="cen">${esc(t('reach'))}: ${esc(d.centre)} – ${esc(d.centreName)}</div><div class="addr">${esc(d.centreAddress)}</div>
+      ${d.incharge?`<div class="addr">${esc(t('incharge'))}: ${esc(d.incharge)}${d.inchargeMobile?' · '+esc(d.inchargeMobile):''}</div>`:''}
+      <div class="acts">${d.maps?`<a class="map" href="${esc(d.maps)}" target="_blank" rel="noopener">${esc(t('maps'))}</a>`:''}${/^\d{10}$/.test(String(d.inchargeMobile||'').replace(/\D/g,''))?`<a href="tel:+91${esc(String(d.inchargeMobile).replace(/\D/g,''))}">${esc(t('call'))}</a>`:''}</div></div>`).join('');
+    if(ex.card)h+=`<div class="acts" style="display:flex;margin-top:10px"><a class="btn2" style="flex:1;text-align:center" href="/id?t=${encodeURIComponent(ex.card)}">${esc(t('myCard'))}</a></div>`;
+  }
+  $('#dvBody').innerHTML=h;
+  $('#dvEdit').onclick=e=>{e.preventDefault();history.replaceState(null,'','/?edit='+encodeURIComponent(j.tok));$('#dutiesView').hidden=true;loadEdit(j.tok)};
+  window.scrollTo(0,0)}
+/* ================= correcting a registration ================= */
 async function loadEdit(tok){
-  try{const r=await fetch('/api/self',{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify({action:'load',token:tok})});const j=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(j.error||'Link not valid');startEdit(j.token,j.data)}
-  catch(err){$('#findF').hidden=false;const bn=$('#findBanner');bn.className='banner e';bn.textContent=err.message}}
+  try{const j=await api('/api/self',{action:'load',token:tok});startEdit(j.token,j.data)}
+  catch(err){openFind('edit');$('#findBanner').className='banner e';$('#findBanner').textContent=err.message}}
+function fillEditBar(){const d=editData;const eb=$('#editBar');eb.hidden=false;eb.style.cssText='';
+  const st=d.locked&&d.canEdit!==false?t('st_printed'):t('st_'+(d.status||'new'));
+  eb.innerHTML=t('editInfo',{id:esc(d.id),st:esc(st)});
+  if(d.status==='rejected'&&d.rejectReason){eb.style.background='#fdecea';eb.style.borderColor='#f5c2c0';eb.style.color='#8a1c14';eb.innerHTML=t('rejInfo',{id:esc(d.id),r:esc(d.rejectReason)})}
+  if(d.locked)eb.innerHTML=d.canEdit===false?esc(t('noEditInfo')):t('lockedInfo',{id:esc(d.id)})}
 function startEdit(tok,d){
-  editToken=tok;editData=d;$('#findF').hidden=true;$('#topEdit').hidden=true;$('#note').hidden=true;$('#f').hidden=false;
-  $('#title').textContent='Correct your registration';
+  editToken=tok;editData=d;['#findF','#topEdit','#note','#dutiesView'].forEach(s=>$(s).hidden=true);$('#f').hidden=false;
   const set=(n,v)=>{if(f[n])f[n].value=v||''};
   set('name',d.name);set('father',d.father);set('mobile',d.mobile);set('dob',d.dob);set('blood',d.blood);set('email',d.email);set('address',d.address);set('policeStation',d.policeStation);
-  f.querySelectorAll('[name=gender]').forEach(x=>x.checked=x.value===d.gender);
-  f.aadhaar.value='';f.aadhaar.placeholder=`Leave blank to keep XXXX XXXX ${d.aadhaarLast4}`;
-  document.querySelector('[data-f=aadhaar] label').innerHTML='Aadhaar number <span class="hi">/ आधार संख्या – only if it was wrong</span>';
-  if(d.photo){$('#phBox').style.backgroundImage=`url(${d.photo})`;$('#phBox').textContent='';$('#phText').textContent='Current photo (tap to change)';photoOriginal=d.photo;$('#phAdjust').hidden=false}
-  const eb=$('#editBar');eb.hidden=false;const st=String(d.statusText||'').replace(/[<>&]/g,'');
-  eb.innerHTML=`Registration <b>${esc(d.id)}</b> · Status: <b>${esc(st)}</b><br>Change what is wrong and press <b>Save changes</b>.`;
-  if(d.status==='rejected'&&d.rejectReason){eb.style.background='#fdecea';eb.style.borderColor='#f5c2c0';eb.style.color='#8a1c14';eb.innerHTML=`Registration <b>${esc(d.id)}</b> needs correction:<br><b>${esc(d.rejectReason)}</b><br>Fix this and press <b>Save changes</b>.`}
-  const go=$('#go');go.textContent='Save changes / बदलाव सहेजें';
-  if(d.locked){eb.innerHTML=`Your ID card (<b>${esc(d.id)}</b>) has already been printed, so details can't be changed here. Please contact the organiser.`;go.disabled=true;f.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true)}
+  f.querySelectorAll('[name=gender]').forEach(x=>x.checked=x.value===d.gender);f.aadhaar.value='';$('#aadReq').hidden=true;
+  if(d.photo){$('#phBox').style.backgroundImage=`url(${d.photo})`;$('#phBox').textContent='';photoOriginal=d.photo;$('#phAdjust').hidden=false}
+  const go=$('#go');
+  if(d.locked){go.disabled=true;f.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=true)}
+  refreshDynamic();
+  // quick link to duties from the edit page
+  if(!$('#edDutiesLink')){const a=document.createElement('a');a.href='#';a.id='edDutiesLink';a.className='lnk';a.style.cssText='display:block;text-align:center;margin:-6px 0 14px';a.textContent=t('seeDuties');a.setAttribute('data-i18n','seeDuties');
+    a.onclick=e=>{e.preventDefault();history.replaceState(null,'','/?edit='+encodeURIComponent(editToken)+'&view=duties');$('#f').hidden=true;showDuties(editToken)};$('#editBar').after(a)}
   window.scrollTo(0,0)}
-/* photo quality hints (brightness, contrast, sharpness, face) */
-async function photoQuality(c){const out=[];const W=160,H=200;const t=document.createElement('canvas');t.width=W;t.height=H;const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,W,H);
+/* ================= photo ================= */
+async function photoQuality(c){const out=[];const W=160,H=200;const tc=document.createElement('canvas');tc.width=W;tc.height=H;const x=tc.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,W,H);
   const d=x.getImageData(0,0,W,H).data;const g=new Float32Array(W*H);let sum=0;for(let i=0;i<W*H;i++){g[i]=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2];sum+=g[i]}
   const mean=sum/(W*H);let v=0;for(let i=0;i<W*H;i++)v+=(g[i]-mean)**2;const sd=Math.sqrt(v/(W*H));
   let lap=0,lm=0,n=0;const L=[];for(let y=1;y<H-1;y++)for(let xx=1;xx<W-1;xx++){const i=y*W+xx;const l=4*g[i]-g[i-1]-g[i+1]-g[i-W]-g[i+W];L.push(l);lm+=l;n++}
   lm/=n;for(const l of L)lap+=(l-lm)**2;lap/=n;
-  if(mean<70)out.push('The photo looks too dark. Take it in good light.');
-  if(mean>215)out.push('The photo looks too bright / washed out.');
-  if(sd<28)out.push('The photo has very low contrast – is the face clearly visible?');
-  if(lap<45)out.push('The photo looks blurry. Hold the phone steady and tap to focus.');
-  if('FaceDetector' in window){try{const f=await new FaceDetector({fastMode:true,maxDetectedFaces:3}).detect(c);if(f.length===0)out.push('No face found. Use a passport-style photo with your face clearly visible.');else if(f.length>1)out.push('More than one face found. Use a photo of only yourself.')}catch(e){}}
+  if(mean<70)out.push('q_dark');if(mean>215)out.push('q_bright');if(sd<28)out.push('q_contrast');if(lap<45)out.push('q_blur');
+  if('FaceDetector' in window){try{const fc=await new FaceDetector({fastMode:true,maxDetectedFaces:3}).detect(c);if(fc.length===0)out.push('q_noface');else if(fc.length>1)out.push('q_many')}catch(e){}}
   return out}
-/* photo: crop to 4:5, max 720x900, jpeg */
-$('#phBtn').onclick=()=>$('#phFile').click();
-let photoOriginal=null;
+$('#phBtn').onclick=()=>{if(!$('#phFile').disabled)$('#phFile').click()};
 $('#phFile').onchange=async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;
-  if(!/^image\//.test(f.type)){setErr('photo','Please choose an image file');return}
-  if(f.size>15*1024*1024){setErr('photo','This file is too large. Choose a photo under 15 MB.');return}
-  photoOriginal=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)}).catch(()=>null);
-  if(!photoOriginal){setErr('photo','Could not read this photo. Try another one.');return}
+  const fl=e.target.files[0];e.target.value='';if(!fl)return;
+  if(!/^image\//.test(fl.type)){setErr('photo','e_img');return}
+  if(fl.size>15*1024*1024){setErr('photo','e_big');return}
+  photoOriginal=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(fl)}).catch(()=>null);
+  if(!photoOriginal){setErr('photo','e_read');return}
   await cropFrom(photoOriginal);
 };
 $('#phAdjust').onclick=()=>{if(photoOriginal)cropFrom(photoOriginal)};
 async function cropFrom(src){
   try{
-    const out=await openCropper(src,{title:'Crop your photo / फोटो ठीक करें'});
+    const out=await openCropper(src,{title:t('crop').title,labels:t('crop')});
     if(!out)return;
     const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=out});
     const c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);
     photoData=out;
-    const q=await photoQuality(c);$('#phWarn').hidden=!q.length;$('#phWarn').innerHTML=q.length?'⚠️ '+q.join('<br>⚠️ ')+'<br><span style="font-weight:400">You can still continue, but a clear photo avoids rejection.</span>':'';
-    $('#phBox').style.backgroundImage=`url(${photoData})`;$('#phBox').textContent='';$('#phText').textContent='Photo added ✓  (tap to choose another)';$('#phAdjust').hidden=false;setErr('photo','');
-  }catch(err){setErr('photo','Could not open this photo. Try another one.')}
+    const q=await photoQuality(c);$('#phWarn').hidden=!q.length;$('#phWarn').innerHTML=q.length?'⚠️ '+q.map(k=>esc(t(k))).join('<br>⚠️ ')+`<br><span style="font-weight:400">${esc(t('q_cont'))}</span>`:'';
+    $('#phBox').style.backgroundImage=`url(${photoData})`;$('#phBox').textContent='';$('#phText').textContent=t('phAdded');$('#phAdjust').hidden=false;setErr('photo','');
+  }catch(err){setErr('photo','e_read')}
 }
-/* formatting */
+/* ================= form ================= */
 const f=$('#f');
 f.aadhaar.addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,12);e.target.value=d.replace(/(\d{4})(?=\d)/g,'$1 ')});
 f.mobile.addEventListener('input',e=>{e.target.value=e.target.value.replace(/[^\d+ ]/g,'')});
 f.addEventListener('input',e=>{const w=e.target.closest('[data-f]');if(w)setErr(w.dataset.f,'')});
 f.addEventListener('change',e=>{const w=e.target.closest('[data-f]');if(w)setErr(w.dataset.f,'')});
-function setErr(k,m){const w=document.querySelector(`[data-f="${k}"]`);if(!w)return;w.classList.toggle('bad',!!m);const e=w.querySelector('.err');if(e)e.textContent=m||''}
-/* Verhoeff */
+// k = message key (translated) or '' to clear
+function setErr(k,key,raw){const w=document.querySelector(`[data-f="${k}"]`);if(!w)return;w.classList.toggle('bad',!!(key||raw));const e=w.querySelector('.err');if(e){e.dataset.k=key||'';e.textContent=key?t(key):(raw||'')}}
 const vD=[[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
 const vP=[[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
 const validAadhaar=a=>{if(!/^[2-9]\d{11}$/.test(a))return false;let c=0;a.split('').reverse().forEach((d,i)=>{c=vD[c][vP[i%8][+d]]});return c===0};
-function safeText(v,max=300){return String(v??'').normalize('NFKC').replace(/<[^>]*>/g,' ').replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u2060\ufeff]/g,' ').replace(/javascript\s*:/gi,'').replace(/[^\p{L}\p{M}\p{N}\s.,\-\/()#&'@:;+_\u200c\u200d]/gu,'').replace(/\s+/g,' ').trim().slice(0,max)}
+function safeText(v,max=300){return String(v??'').normalize('NFKC').replace(/<[^>]*>/g,' ').replace(/[\u0000-\u001f\u007f​‎‏⁠﻿]/g,' ').replace(/javascript\s*:/gi,'').replace(/[^\p{L}\p{M}\p{N}\s.,\-\/()#&'@:;+_‌‍]/gu,'').replace(/\s+/g,' ').trim().slice(0,max)}
 function collect(){const g=n=>safeText(f[n]?.value||'');const G=n=>g(n).toUpperCase();return{name:G('name'),father:G('father'),mobile:g('mobile').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,''),dob:g('dob'),
   aadhaar:g('aadhaar').replace(/\D/g,''),gender:(f.querySelector('[name=gender]:checked')||{}).value||'',blood:g('blood'),email:g('email').toLowerCase(),address:G('address'),
   policeStation:G('policeStation'),consent:f.consent.checked,website:g('website'),photo:photoData}}
 function check(d){const e={};
-  if(!photoData&&!editToken)e.photo='Please add your photo';
-  if(d.name.length<2)e.name='Enter your full name';if(d.father.length<2)e.father="Enter your father's name";
-  if(!/^[6-9]\d{9}$/.test(d.mobile))e.mobile='Enter a valid 10-digit mobile number';
-  if(!d.dob)e.dob='Enter date of birth';
-  if(!(editToken&&!d.aadhaar)&&!validAadhaar(d.aadhaar))e.aadhaar=d.aadhaar.length!==12?'Aadhaar must be 12 digits':'This Aadhaar number is not valid. Please check it.';
-  if(!d.gender)e.gender='Choose gender';if(d.address.length<5)e.address='Enter your address';if(d.policeStation.length<2)e.policeStation='Enter your police station';
-  if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email))e.email='Check the email address';
-  if(!d.consent)e.consent='Please tick this box to continue';return e}
+  if(!photoData&&!editToken)e.photo='e_photo';
+  if(d.name.length<2)e.name='e_name';if(d.father.length<2)e.father='e_father';
+  if(!/^[6-9]\d{9}$/.test(d.mobile))e.mobile='e_mobile';
+  if(!d.dob)e.dob='e_dob';
+  if(!(editToken&&!d.aadhaar)&&!validAadhaar(d.aadhaar))e.aadhaar=d.aadhaar.length!==12?'e_aad12':'e_aad';
+  if(!d.gender)e.gender='e_gender';if(d.address.length<5)e.address='e_address';if(d.policeStation.length<2)e.policeStation='e_ps';
+  if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email))e.email='e_email';
+  if(!d.consent)e.consent='e_consent';return e}
+const SERVER_ERR={photo:'e_photo',name:'e_name',father:'e_father',mobile:'e_mobile',gender:'e_gender',address:'e_address',policeStation:'e_ps',email:'e_email',consent:'e_consent'};
 f.onsubmit=async ev=>{ev.preventDefault();$('#banner').className='banner';
   const d=collect();const e=check(d);Object.keys(e).forEach(k=>setErr(k,e[k]));
-  if(Object.keys(e).length){$('#banner').className='banner e';$('#banner').textContent='Please fix the highlighted fields.';document.querySelector('.bad')?.scrollIntoView({behavior:'smooth',block:'center'});return}
-  const b=$('#go');b.disabled=true;b.textContent='Submitting… please wait';
-  try{const url=editToken?'/api/self':'/api/register';const payload=editToken?{...d,action:'save',token:editToken}:d;
-    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify(payload)});const j=await r.json().catch(()=>({}));
-    if(!r.ok){if(j.errors)Object.entries(j.errors).forEach(([k,m])=>setErr(k,m));throw new Error(j.error||'Could not submit. Please try again.')}
-    f.hidden=true;$('#editBar').hidden=true;$('#done').hidden=false;$('#doneId').textContent=j.id;
-    const tok=editToken||j.editToken;
-    if(editToken){$('#doneTitle').textContent='Changes saved';$('#doneHi').textContent='बदलाव सहेजे गए';$('#doneMsg').textContent='Your corrected details have been sent to the organiser.'}
+  if(Object.keys(e).length){$('#banner').className='banner e';$('#banner').textContent=t('fixFields');document.querySelector('.bad')?.scrollIntoView({behavior:'smooth',block:'center'});return}
+  const b=$('#go');b.disabled=true;b.textContent=t('submitting');
+  try{const j=await api(editToken?'/api/self':'/api/register',editToken?{...d,action:'save',token:editToken}:d);
+    f.hidden=true;$('#editBar').hidden=true;const ql=$('#edDutiesLink');if(ql)ql.hidden=true;$('#done').hidden=false;$('#doneId').textContent=j.id;
+    const tok=editToken||j.editToken;submitted={edit:!!editToken,id:j.id};refreshDynamic();
     if(tok&&CFG.selfEdit){const u=location.origin+'/?edit='+encodeURIComponent(tok);$('#doneEdit').hidden=false;$('#editUrl').value=u;
-      $('#waEdit').href='https://wa.me/?text='+encodeURIComponent(`My registration ${j.id} – link to correct details: ${u}`);
-      $('#copyEdit').onclick=async()=>{try{await navigator.clipboard.writeText(u);$('#copyEdit').textContent='Copied ✓'}catch(e){$('#editUrl').select()}}}
+      $('#waEdit').href='https://wa.me/?text='+encodeURIComponent(t('waMsg',{id:j.id,u}));
+      $('#copyEdit').onclick=async()=>{try{await navigator.clipboard.writeText(u);$('#copyEdit').textContent=t('copied')}catch(err){$('#editUrl').select()}}}
     window.scrollTo({top:0,behavior:'smooth'});
-  }catch(err){$('#banner').className='banner e';$('#banner').textContent=err.message;window.scrollTo({top:0,behavior:'smooth'})}
-  b.disabled=false;b.textContent=editToken?'Save changes / बदलाव सहेजें':'Submit registration / जमा करें';
+  }catch(err){
+    if(err.errors)Object.entries(err.errors).forEach(([k,m])=>{if(k==='aadhaar')setErr(k,/registered/i.test(m)?'e_aadDup':'e_aad');else if(k==='dob')setErr(k,/check/i.test(m)?'e_dob2':'e_dob');else if(SERVER_ERR[k])setErr(k,SERVER_ERR[k]);else setErr(k,'',m)});
+    $('#banner').className='banner e';$('#banner').textContent=err.status===409?t('e_aadDup'):(err.errors?t('fixFields'):err.message);window.scrollTo({top:0,behavior:'smooth'})}
+  b.disabled=false;b.textContent=editToken?t('save'):t('submit');
 };
+$('#againBtn').onclick=()=>{location.href='/'};
 init();
 </script>
 </body>

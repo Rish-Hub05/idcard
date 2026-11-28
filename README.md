@@ -49,6 +49,8 @@ Vercel deploys automatically. The first time you open `/admin` after this update
   - Rejected people are never printed or auto-assigned.
 - **Duplicate flags (Needs checking):** same mobile, same Aadhaar, same name and father, or a photo that looks the same.
 - **Photo crop & edit**: after choosing a photo, people crop it to passport size, move, zoom, rotate and adjust brightness and contrast. Admins can do the same from Edit → ✂️ Crop / edit. The form explains that the photo is printed on the ID card exactly as uploaded.
+- **My duties** (`/` → 📅 See my duties): people enter their mobile number and date of birth to see every duty: date, shift, time, centre, address, in-charge, a 📍 Google Maps button, a 📞 call-in-charge button, and their digital card if it's published. Add `{duties_link}` to your WhatsApp message to send it directly.
+- **English / हिंदी**: the whole registration site (form, errors, photo editor, my duties) switches language with one tap and remembers the choice. Hindi opens automatically on Hindi phones.
 - **Capital letters**: names, father's name, address, police station and all other text are saved in CAPITALS (email stays lowercase).
 - **Photo quality check** on the form: warns about dark, washed-out, blurry or low-contrast photos, and no face or several faces where the browser supports face detection.
 - **⚡ Auto-assign** (Centres & shifts tab):

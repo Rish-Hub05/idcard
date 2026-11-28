@@ -141,4 +141,15 @@ await t('inputs are cleaned (no script/HTML/quotes) and stored in CAPITALS', asy
   const { clean } = await import('../api/_lib/util.js');
   assert.equal(clean('माली समाज भवन के पीछे'), 'माली समाज भवन के पीछे');
 });
+await t('my duties: lookup returns duties with Google Maps link and in-charge', async () => {
+  const f = await call('self.js', { method: 'POST', body: { action: 'find', mobile: '9123456780', dob: '1990-05-05' }, ip: '12.1.1.1' }); assert.equal(f.status, 200);
+  const d = await call('self.js', { method: 'POST', body: { action: 'duties', token: f.data.token }, ip: '12.1.1.1' }); assert.equal(d.status, 200); assert.ok(Array.isArray(d.data.exams));
+  const r0 = (await call('admin/login.js', { method: 'POST', body: { password: 'test-password-123' } }), await call('admin/data.js')).data;
+  const p = r0.recs.find((x) => x.id === d.data.id);
+  await call('admin/meta.js', { method: 'PUT', query: { key: 'centres', exam: r0.examId }, body: { list: [{ code: '08001', name: 'School A', address: 'Station Road, Bikaner', incharge: 'Umrao', mobile: '9079646535' }] } });
+  await call('admin/record.js', { method: 'PUT', query: { rid: p.rid, exam: r0.examId }, body: { ...p, duties: [{ sid: 's1', centre: '08001' }] } });
+  cookie = '';
+  const d2 = await call('self.js', { method: 'POST', body: { action: 'duties', token: f.data.token }, ip: '12.1.1.2' });
+  const du = d2.data.exams[0].duties[0]; assert.equal(du.centre, '08001'); assert.match(du.maps, /google\.com\/maps\/search/); assert.equal(du.incharge, 'UMRAO'); assert.equal(du.inchargeMobile, '9079646535');
+});
 console.log(`\nAll ${pass} tests passed`);

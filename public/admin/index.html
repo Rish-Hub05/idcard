@@ -420,7 +420,7 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
       <b style="font-size:15px">Message template</b>
       <div class="seg" style="margin:10px 0"><label><input type="radio" name="mt" value="duty" checked> Duty details</label><label><input type="radio" name="mt" value="reminder"> Day-before reminder</label></div>
       <textarea id="msgTpl" style="min-height:220px;font-size:13px"></textarea>
-      <div class="small muted" style="margin-top:6px">Placeholders: <code>{name}</code> <code>{id}</code> <code>{exam}</code> <code>{duties}</code> <code>{centre}</code> <code>{org}</code> <code class="api-only">{card_link}</code> <code class="api-only">{edit_link}</code></div>
+      <div class="small muted" style="margin-top:6px">Placeholders: <code>{name}</code> <code>{id}</code> <code>{exam}</code> <code>{duties}</code> <code>{centre}</code> <code>{org}</code> <code class="api-only">{card_link}</code> <code class="api-only">{duties_link}</code> <code class="api-only">{edit_link}</code></div>
       <div class="row" style="margin-top:10px"><button class="btn sm" id="msgReset">Reset template</button></div>
       <div class="help" style="margin-top:14px">WhatsApp opens with the message ready – you press <b>Send</b>. This uses free WhatsApp links, so each message is sent by you, one tap per person.</div>
     </div>
@@ -1459,14 +1459,17 @@ bindDesign();renderAll();initStore();
     const img=await loadImage(src);
     return new Promise(resolve=>{
       const wrap=document.createElement('div');wrap.className='pcrop';
-      wrap.innerHTML=`<div class="pc-box" role="dialog" aria-label="Adjust photo"><h3>${opt.title||'Adjust your photo'}</h3>
-        <div class="pc-hint">Drag to move · pinch or use the slider to zoom · keep the face inside the oval</div>
+      const L=Object.assign({title:'Adjust your photo',hint:'Drag to move · pinch or use the slider to zoom · keep the face inside the oval',rl:'⟲ Rotate',rr:'⟳ Rotate',reset:'Reset',zoom:'Zoom',bright:'Brightness',contrast:'Contrast',cancel:'Cancel',ok:'✓ Use this photo'},opt.labels||{});
+      if(opt.title)L.title=opt.title;
+      const E=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      wrap.innerHTML=`<div class="pc-box" role="dialog" aria-label="${E(L.title)}"><h3>${E(L.title)}</h3>
+        <div class="pc-hint">${E(L.hint)}</div>
         <div class="pc-stage"><canvas class="pc-img"></canvas><canvas class="pc-ov"></canvas></div>
-        <div class="pc-tools"><button type="button" data-a="rl">⟲ Rotate</button><button type="button" data-a="rr">⟳ Rotate</button><button type="button" data-a="reset">Reset</button></div>
-        <div class="pc-row"><span>Zoom</span><input type="range" class="pc-z" min="1" max="4" step="0.01" value="1"></div>
-        <div class="pc-row"><span>Brightness</span><input type="range" class="pc-b" min="-80" max="80" step="1" value="0"></div>
-        <div class="pc-row"><span>Contrast</span><input type="range" class="pc-c" min="-60" max="80" step="1" value="0"></div>
-        <div class="pc-btns"><button type="button" data-a="cancel">Cancel</button><button type="button" class="pc-ok" data-a="ok">✓ Use this photo</button></div></div>`;
+        <div class="pc-tools"><button type="button" data-a="rl">${E(L.rl)}</button><button type="button" data-a="rr">${E(L.rr)}</button><button type="button" data-a="reset">${E(L.reset)}</button></div>
+        <div class="pc-row"><span>${E(L.zoom)}</span><input type="range" class="pc-z" min="1" max="4" step="0.01" value="1"></div>
+        <div class="pc-row"><span>${E(L.bright)}</span><input type="range" class="pc-b" min="-80" max="80" step="1" value="0"></div>
+        <div class="pc-row"><span>${E(L.contrast)}</span><input type="range" class="pc-c" min="-60" max="80" step="1" value="0"></div>
+        <div class="pc-btns"><button type="button" data-a="cancel">${E(L.cancel)}</button><button type="button" class="pc-ok" data-a="ok">${E(L.ok)}</button></div></div>`;
       document.body.appendChild(wrap);
       const stage=wrap.querySelector('.pc-stage'),cI=wrap.querySelector('.pc-img'),cO=wrap.querySelector('.pc-ov');
       const zR=wrap.querySelector('.pc-z'),bR=wrap.querySelector('.pc-b'),cR=wrap.querySelector('.pc-c');
@@ -1749,7 +1752,7 @@ function renderOverview(){
 }
 
 /* ================= MESSAGES (WhatsApp) ================= */
-const TPL={duty:`Namaste {name} ji,\n\nYour duty as videographer for *{exam}*:\n{duties}\n\nYour ID: {id}${API?'\nYour ID card on phone: {card_link}':''}\nPlease reach the centre 1 hour before the shift with your ID card and a government photo ID.\n\n– {org}`,
+const TPL={duty:`Namaste {name} ji,\n\nYour duty as videographer for *{exam}*:\n{duties}\n\nYour ID: {id}${API?'\nYour ID card on phone: {card_link}\nYour duties with Google Maps: {duties_link}':''}\nPlease reach the centre 1 hour before the shift with your ID card and a government photo ID.\n\n– {org}`,
   reminder:`Reminder: {name} ji, your videography duty for *{exam}* is tomorrow.\n{duties}\n\nPlease be on time. ID: {id}\n– {org}`};
 let msgKind='duty';
 function msgFor(r,kind){
@@ -1759,7 +1762,7 @@ function msgFor(r,kind){
   const t=(kind==='reminder'?S.msgReminder:S.msgDuty)||TPL[kind];
   return t.replace(/\{name\}/g,r.name||'').replace(/\{id\}/g,r.id||'').replace(/\{father\}/g,r.father||'').replace(/\{exam\}/g,(API&&curExam()?curExam().name:S.event)||'').replace(/\{org\}/g,S.org||'')
     .replace(/\{duties\}/g,dl).replace(/\{centre\}/g,first.code?`${first.code} – ${first.name}`:'')
-    .replace(/\{card_link\}/g,API&&r.tokens&&r.tokens.card?location.origin+'/id?t='+r.tokens.card:'').replace(/\{edit_link\}/g,API&&r.tokens&&r.tokens.edit?location.origin+'/?edit='+r.tokens.edit:'');
+    .replace(/\{duties_link\}/g,API&&r.tokens&&r.tokens.edit?location.origin+'/?edit='+r.tokens.edit+'&view=duties':'').replace(/\{card_link\}/g,API&&r.tokens&&r.tokens.card?location.origin+'/id?t='+r.tokens.card:'').replace(/\{edit_link\}/g,API&&r.tokens&&r.tokens.edit?location.origin+'/?edit='+r.tokens.edit:'');
 }
 const msgSid=()=>$('#msgSes').value;
 const waNum=m=>{const d=String(m||'').replace(/\D/g,'');return d.length===10?'91'+d:(d.length===12&&d.startsWith('91')?d:'')};
