@@ -52,10 +52,11 @@ export default async function handler(req, res) {
     const b = await body(req);
     const doc = { ...(existing || {}), rid };
     delete doc._id; delete doc.aadhaar;
-    for (const [k, max] of Object.entries(PERSON_TEXT)) if (b[k] != null) doc[k] = clean(b[k], max);
+    const KEEP_CASE = ['email', 'status', 'source', 'createdAt', 'selfEditedAt', 'dob', 'photoFile', 'rejectReason'];
+    for (const [k, max] of Object.entries(PERSON_TEXT)) if (b[k] != null) { const v = clean(b[k], max); doc[k] = k === 'email' ? v.toLowerCase() : KEEP_CASE.includes(k) ? v : v.toUpperCase(); }
     doc.order = Number(b.order) || existing?.order || Date.now();
     doc.extra = {};
-    if (b.extra && typeof b.extra === 'object') for (const [k, v] of Object.entries(b.extra).slice(0, 20)) doc.extra[clean(k, 40)] = clean(v, 200);
+    if (b.extra && typeof b.extra === 'object') for (const [k, v] of Object.entries(b.extra).slice(0, 20)) { const kk = clean(k, 40).toUpperCase(); if (kk) doc.extra[kk] = clean(v, 200).toUpperCase(); }
     const aad = digits(b.aadhaar);
     if (aad) {
       if (!validAadhaar(aad)) return fail(res, 400, 'Aadhaar number is not valid');

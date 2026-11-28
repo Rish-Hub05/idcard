@@ -130,4 +130,15 @@ await t('viewer: off by default, admin sets password, viewer sees data but no Aa
   cookie = adminCookie; await call('admin/viewer.js', { method: 'PUT', body: { logoutAll: true } }); cookie = '';
   r = await asViewer('view.js', { method: 'POST', body: { action: 'data' } }); assert.equal(r.status, 401);
 });
+await t('inputs are cleaned (no script/HTML/quotes) and stored in CAPITALS', async () => {
+  const evil = person({ name: 'ram"><img src=x onerror=alert(1)>', father: 'shyam<script>alert(1)</script>', address: 'javascript:alert(1) gali no. 5, bikaner {}=`', policeStation: 'sadar', email: 'Ram@Example.COM', aadhaar: aad('61234567890'), mobile: '9988776655' });
+  const r = await call('register.js', { method: 'POST', body: evil, ip: '11.1.1.1' }); assert.equal(r.status, 200);
+  const p = (await mockDb.collection('people').find({}).toArray()).find((x) => x.id === r.data.id);
+  for (const v of [p.name, p.father, p.address, p.policeStation]) { assert.ok(!/[<>"`={}]/.test(v), v); assert.ok(!/<script|javascript:|onerror=/i.test(v), v); }
+  assert.equal(p.name, 'RAM'); assert.equal(p.father, 'SHYAM ALERT(1)');
+  assert.equal(p.name, p.name.toUpperCase()); assert.equal(p.father, p.father.toUpperCase()); assert.equal(p.address, p.address.toUpperCase()); assert.equal(p.email, 'ram@example.com');
+  assert.ok(p.address.includes('GALI NO. 5, BIKANER'));
+  const { clean } = await import('../api/_lib/util.js');
+  assert.equal(clean('माली समाज भवन के पीछे'), 'माली समाज भवन के पीछे');
+});
 console.log(`\nAll ${pass} tests passed`);

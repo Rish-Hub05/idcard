@@ -48,6 +48,8 @@ Vercel deploys automatically. The first time you open `/admin` after this update
   - In **Edit**, choose **Approve** or **Reject**. Reject asks for a reason, which the person sees on their correction link.
   - Rejected people are never printed or auto-assigned.
 - **Duplicate flags (Needs checking):** same mobile, same Aadhaar, same name and father, or a photo that looks the same.
+- **Photo crop & edit**: after choosing a photo, people crop it to passport size, move, zoom, rotate and adjust brightness and contrast. Admins can do the same from Edit → ✂️ Crop / edit. The form explains that the photo is printed on the ID card exactly as uploaded.
+- **Capital letters**: names, father's name, address, police station and all other text are saved in CAPITALS (email stays lowercase).
 - **Photo quality check** on the form: warns about dark, washed-out, blurry or low-contrast photos, and no face or several faces where the browser supports face detection.
 - **⚡ Auto-assign** (Centres & shifts tab):
   - Each centre has a "videographers needed per shift" number.
@@ -102,6 +104,7 @@ Vercel deploys automatically. The first time you open `/admin` after this update
   - Referrer-Policy no-referrer, so tokens in links don't leak.
   - Permissions-Policy (camera only for this site).
   - `noindex` on the admin, card and check-in pages.
+- **Input cleaning:** every text field is cleaned on the server before it is stored. HTML tags, `<script>`, `javascript:` links, quotes, `= { } < >` and invisible characters are removed; letters in any language (including Hindi), digits and normal punctuation are kept. Excel exports guard against formula injection.
 - **Input checks:**
   - Every field is length-limited and stripped of control characters and `< >`.
   - Aadhaar is checked with the Verhoeff checksum, mobile and date of birth are validated, and photos must be JPG, PNG or WEBP under 4 MB.

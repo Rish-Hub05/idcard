@@ -214,7 +214,20 @@ export const tokenValidFor = (t, person) => !!t && !!person && (person.tokenVer 
 /* =========================================================================
    Validation
    ========================================================================= */
-export const clean = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+/** Makes any user input safe to store and show: removes HTML/script, control and invisible characters, and anything
+ *  except letters (any language, incl. Hindi), digits and normal punctuation. Keeps ZWJ/ZWNJ needed for Hindi conjuncts. */
+export function clean(v, max = 200) {
+  return String(v ?? '')
+    .normalize('NFKC')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u2060\ufeff]/g, ' ')
+    .replace(/(javascript|vbscript|data)\s*:/gi, '')
+    .replace(/[^\p{L}\p{M}\p{N}\s.,\-\/()#&'@:;+_\u200c\u200d]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+export const cleanUpper = (v, max) => clean(v, max).toUpperCase();
 export const digits = (v) => String(v ?? '').replace(/\D/g, '');
 const vD = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
 const vP = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
@@ -231,12 +244,12 @@ export function validatePerson(b, { requirePhoto = true, requireAadhaar = true }
   const errors = {};
   const r = {
     name: clean(b.name, 80).toUpperCase(),
-    father: clean(b.father, 80),
+    father: clean(b.father, 80).toUpperCase(),
     mobile: digits(b.mobile).replace(/^91(?=\d{10}$)/, ''),
     aadhaar: digits(b.aadhaar),
     gender: clean(b.gender, 10),
     dob: clean(b.dob, 10),
-    address: clean(b.address, 250),
+    address: clean(b.address, 250).toUpperCase(),
     policeStation: clean(b.policeStation, 60).toUpperCase(),
     blood: clean(b.blood, 3),
     email: clean(b.email, 100).toLowerCase(),

@@ -56,6 +56,9 @@ button.go:disabled{opacity:.6}
 .editbar{background:#eef4ff;border:1px solid #c7d7fe;color:#1e3a8a;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:14px}
 .linkrow{display:flex;gap:8px;margin-top:8px}.linkrow input{font-size:13px;padding:10px}
 .btn2{border:1.5px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block}
+.photonote{background:#fffaf0;border:1px solid #f3dfb3;border-radius:10px;padding:10px 12px;margin-top:8px;font-size:13.5px;color:#4a3b16}
+.photonote ul{margin:6px 0 6px 18px;padding:0}.photonote li{margin:2px 0}
+input[name=name],input[name=father],input[name=policeStation],textarea[name=address],#findF input{text-transform:uppercase}
 .hp{position:absolute;left:-9999px;height:0;overflow:hidden}
 .center{text-align:center;color:var(--mute);padding:40px 10px}
 footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
@@ -88,10 +91,20 @@ footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
 
     <div class="card">
       <h2>Your photo <span class="hint">/ आपकी फोटो</span></h2>
-      <div class="hint">Recent passport-style photo, face clearly visible, plain background.</div>
+      <div class="photonote">
+        <b>📌 This photo will be printed on your ID card exactly as you upload it.</b>
+        <ul>
+          <li>Recent <b>passport-size</b> photo – only your face and shoulders</li>
+          <li>Face the camera, eyes open, <b>no sunglasses, cap or mask</b></li>
+          <li><b>Plain light background</b>, good light, not blurry</li>
+          <li>Only you in the photo – no group photos, selfies with filters or screenshots</li>
+        </ul>
+        <div class="hint">After choosing, you can crop, zoom, rotate and brighten it. / फोटो पहचान पत्र पर छपेगी – साफ़ पासपोर्ट साइज़ फोटो लगाएँ।</div>
+      </div>
       <div data-f="photo">
         <div class="ph" id="phBtn" style="margin-top:12px"><div class="box" id="phBox">📷</div><div class="t"><b id="phText">Take or upload photo</b><span>Tap here · फोटो खींचें या चुनें</span></div></div>
         <input type="file" id="phFile" accept="image/*" hidden>
+        <button type="button" class="btn2" id="phAdjust" hidden style="margin-top:10px">✂️ Crop / adjust photo</button>
         <div id="phWarn" hidden style="margin-top:10px;background:#fff7e6;border:1px solid #f5d38a;color:#7a4b00;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600"></div>
         <div class="err"></div>
       </div>
@@ -143,6 +156,7 @@ footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
   <footer id="foot"></footer>
 </main>
 
+<script src="/js/cropper.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -190,7 +204,7 @@ function startEdit(tok,d){
   f.querySelectorAll('[name=gender]').forEach(x=>x.checked=x.value===d.gender);
   f.aadhaar.value='';f.aadhaar.placeholder=`Leave blank to keep XXXX XXXX ${d.aadhaarLast4}`;
   document.querySelector('[data-f=aadhaar] label').innerHTML='Aadhaar number <span class="hi">/ आधार संख्या – only if it was wrong</span>';
-  if(d.photo){$('#phBox').style.backgroundImage=`url(${d.photo})`;$('#phBox').textContent='';$('#phText').textContent='Current photo (tap to change)'}
+  if(d.photo){$('#phBox').style.backgroundImage=`url(${d.photo})`;$('#phBox').textContent='';$('#phText').textContent='Current photo (tap to change)';photoOriginal=d.photo;$('#phAdjust').hidden=false}
   const eb=$('#editBar');eb.hidden=false;const st=String(d.statusText||'').replace(/[<>&]/g,'');
   eb.innerHTML=`Registration <b>${esc(d.id)}</b> · Status: <b>${esc(st)}</b><br>Change what is wrong and press <b>Save changes</b>.`;
   if(d.status==='rejected'&&d.rejectReason){eb.style.background='#fdecea';eb.style.borderColor='#f5c2c0';eb.style.color='#8a1c14';eb.innerHTML=`Registration <b>${esc(d.id)}</b> needs correction:<br><b>${esc(d.rejectReason)}</b><br>Fix this and press <b>Save changes</b>.`}
@@ -211,22 +225,27 @@ async function photoQuality(c){const out=[];const W=160,H=200;const t=document.c
   return out}
 /* photo: crop to 4:5, max 720x900, jpeg */
 $('#phBtn').onclick=()=>$('#phFile').click();
+let photoOriginal=null;
 $('#phFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   if(!/^image\//.test(f.type)){setErr('photo','Please choose an image file');return}
-  try{
-    const url=URL.createObjectURL(f);const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
-    const W=720,H=900,tr=W/H,ir=img.width/img.height;let sw,sh,sx,sy;
-    if(ir>tr){sh=img.height;sw=sh*tr;sx=(img.width-sw)/2;sy=0}else{sw=img.width;sh=sw/tr;sx=0;sy=Math.max(0,(img.height-sh)*0.2)}
-    const k=Math.min(1,W/sw);const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);
-    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);
-    URL.revokeObjectURL(url);
-    if(c.width<200){setErr('photo','This photo is too small. Use a clearer photo.');return}
-    photoData=c.toDataURL('image/jpeg',0.85);
-    const q=await photoQuality(c);$('#phWarn').hidden=!q.length;$('#phWarn').innerHTML=q.length?'⚠️ '+q.join('<br>⚠️ ')+'<br><span style="font-weight:400">You can still continue, but a clear photo avoids rejection.</span>':'';
-    $('#phBox').style.backgroundImage=`url(${photoData})`;$('#phBox').textContent='';$('#phText').textContent='Photo added ✓  (tap to change)';setErr('photo','');
-  }catch(err){setErr('photo','Could not read this photo. Try another one.')}
+  if(f.size>15*1024*1024){setErr('photo','This file is too large. Choose a photo under 15 MB.');return}
+  photoOriginal=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)}).catch(()=>null);
+  if(!photoOriginal){setErr('photo','Could not read this photo. Try another one.');return}
+  await cropFrom(photoOriginal);
 };
+$('#phAdjust').onclick=()=>{if(photoOriginal)cropFrom(photoOriginal)};
+async function cropFrom(src){
+  try{
+    const out=await openCropper(src,{title:'Crop your photo / फोटो ठीक करें'});
+    if(!out)return;
+    const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=out});
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);
+    photoData=out;
+    const q=await photoQuality(c);$('#phWarn').hidden=!q.length;$('#phWarn').innerHTML=q.length?'⚠️ '+q.join('<br>⚠️ ')+'<br><span style="font-weight:400">You can still continue, but a clear photo avoids rejection.</span>':'';
+    $('#phBox').style.backgroundImage=`url(${photoData})`;$('#phBox').textContent='';$('#phText').textContent='Photo added ✓  (tap to choose another)';$('#phAdjust').hidden=false;setErr('photo','');
+  }catch(err){setErr('photo','Could not open this photo. Try another one.')}
+}
 /* formatting */
 const f=$('#f');
 f.aadhaar.addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,12);e.target.value=d.replace(/(\d{4})(?=\d)/g,'$1 ')});
@@ -238,9 +257,10 @@ function setErr(k,m){const w=document.querySelector(`[data-f="${k}"]`);if(!w)ret
 const vD=[[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
 const vP=[[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
 const validAadhaar=a=>{if(!/^[2-9]\d{11}$/.test(a))return false;let c=0;a.split('').reverse().forEach((d,i)=>{c=vD[c][vP[i%8][+d]]});return c===0};
-function collect(){const g=n=>(f[n]?.value||'').trim();return{name:g('name'),father:g('father'),mobile:g('mobile').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,''),dob:g('dob'),
-  aadhaar:g('aadhaar').replace(/\D/g,''),gender:(f.querySelector('[name=gender]:checked')||{}).value||'',blood:g('blood'),email:g('email'),address:g('address'),
-  policeStation:g('policeStation'),consent:f.consent.checked,website:g('website'),photo:photoData}}
+function safeText(v,max=300){return String(v??'').normalize('NFKC').replace(/<[^>]*>/g,' ').replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u2060\ufeff]/g,' ').replace(/javascript\s*:/gi,'').replace(/[^\p{L}\p{M}\p{N}\s.,\-\/()#&'@:;+_\u200c\u200d]/gu,'').replace(/\s+/g,' ').trim().slice(0,max)}
+function collect(){const g=n=>safeText(f[n]?.value||'');const G=n=>g(n).toUpperCase();return{name:G('name'),father:G('father'),mobile:g('mobile').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,''),dob:g('dob'),
+  aadhaar:g('aadhaar').replace(/\D/g,''),gender:(f.querySelector('[name=gender]:checked')||{}).value||'',blood:g('blood'),email:g('email').toLowerCase(),address:G('address'),
+  policeStation:G('policeStation'),consent:f.consent.checked,website:g('website'),photo:photoData}}
 function check(d){const e={};
   if(!photoData&&!editToken)e.photo='Please add your photo';
   if(d.name.length<2)e.name='Enter your full name';if(d.father.length<2)e.father="Enter your father's name";
