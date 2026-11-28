@@ -9,8 +9,9 @@ export default async function handler(req, res) {
     ok(res, {
       open: s.regOpen !== false,
       selfEdit: s.selfEdit !== false,
-      org: s.org || 'J.V. ENTERPRISES',
-      subtitle: s.subtitle || '',
+      // the form has its own header (regOrg/regSubtitle); the card's organisation name is used only if that is empty
+      org: s.regOrg || s.org || 'J.V. ENTERPRISES',
+      subtitle: s.regOrg ? (s.regSubtitle || '') : (s.subtitle || ''),
       event: s.regShowEvent ? (s.regEvent ?? s.event ?? '') : '',
       eventDate: s.regShowEvent ? (s.regEventDate ?? s.eventDate ?? '') : '',
       title: s.regTitle || 'Videographer Registration',

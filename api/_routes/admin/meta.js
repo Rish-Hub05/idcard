@@ -18,7 +18,7 @@ export default async function handler(req, res) {
       if (!v || typeof v !== 'object' || Array.isArray(v)) return fail(res, 400, 'Bad settings');
       if (JSON.stringify(v).length > 3.5 * 1024 * 1024) return fail(res, 413, 'Settings too large (logo/signature images too big)');
       // texts that appear on the public form: strip anything unsafe
-      for (const k of ['org', 'subtitle', 'regTitle', 'regEvent', 'regEventDate', 'regClosedNote', 'idPrefix']) if (typeof v[k] === 'string') v[k] = clean(v[k], 150);
+      for (const k of ['org', 'subtitle', 'regOrg', 'regSubtitle', 'regTitle', 'regEvent', 'regEventDate', 'regClosedNote', 'idPrefix']) if (typeof v[k] === 'string') v[k] = clean(v[k], 150);
       if (typeof v.regNote === 'string') v.regNote = v.regNote.split('\n').map((l) => clean(l, 300)).join('\n').slice(0, 1500);
       for (const k of ['color', 'accent']) if (v[k] && !/^#[0-9a-f]{6}$/i.test(v[k])) delete v[k];
       if (v.logo && !/^data:image\/(png|jpeg|jpg|webp);base64,/.test(v.logo)) v.logo = null;

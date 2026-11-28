@@ -681,13 +681,16 @@ $('#btnShare').onclick=()=>{
     <div class="row" style="margin-top:10px"><a class="btn sm" href="https://wa.me/?text=${encodeURIComponent((S.regTitle||'Videographer registration')+' – '+url)}" target="_blank" rel="noopener">Share on WhatsApp</a><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Open form</a></div>
     <div style="text-align:center;margin:14px 0" id="regQr"></div>
     <label class="f"><input type="checkbox" id="regOpen" ${S.regOpen!==false?'checked':''}> Registration is open</label>
+    <div class="help" style="margin:10px 0 4px;font-size:12.5px">The top of the registration form has its own name, separate from the ID card. Changing the organisation on the card (Card design) does not change the form.</div>
+    <label class="f">Name at the top of the form (your agency)</label><input type="text" id="regOrg" value="${esc(S.regOrg??DEFAULTS.org)}">
+    <label class="f">Line under the name</label><input type="text" id="regSubtitle" value="${esc(S.regSubtitle??DEFAULTS.subtitle)}">
     <label class="f">Form heading</label><input type="text" id="regTitle" value="${esc(S.regTitle||'Videographer Registration')}">
     <label class="f"><input type="checkbox" id="regSelfEdit" ${S.selfEdit!==false?'checked':''}> Let people correct their own details (until their card is printed)</label>
     <label class="f"><input type="checkbox" id="regShowEvent" ${S.regShowEvent?'checked':''}> Show exam name &amp; date on the form</label>
     <div id="regEvBox" ${S.regShowEvent?'':'hidden'}><label class="f">Exam name line</label><input type="text" id="regEvent" value="${esc(S.regEvent??S.event??'')}">
     <label class="f">Date line</label><input type="text" id="regEventDate" value="${esc(S.regEventDate??S.eventDate??'')}" placeholder="e.g. 17 &amp; 18 Nov 2026 · 2 shifts daily"></div>
     <label class="f">Message on the form (optional)</label><textarea id="regNote" placeholder="e.g. Last date 15 Nov. Bring original Aadhaar on exam day.">${esc(S.regNote||'')}</textarea>`,
-   [['Save',()=>{S.regOpen=$('#regOpen').checked;S.regTitle=$('#regTitle').value.trim();S.regNote=$('#regNote').value.trim();S.regShowEvent=$('#regShowEvent').checked;S.selfEdit=$('#regSelfEdit').checked;S.regEvent=$('#regEvent').value.trim();S.regEventDate=$('#regEventDate').value.trim();saveSettingsNow();toast(S.regOpen?'Registration is open':'Registration closed')},'pri'],['Close']]);
+   [['Save',()=>{S.regOpen=$('#regOpen').checked;S.regOrg=$('#regOrg').value.trim();S.regSubtitle=$('#regSubtitle').value.trim();S.regTitle=$('#regTitle').value.trim();S.regNote=$('#regNote').value.trim();S.regShowEvent=$('#regShowEvent').checked;S.selfEdit=$('#regSelfEdit').checked;S.regEvent=$('#regEvent').value.trim();S.regEventDate=$('#regEventDate').value.trim();saveSettingsNow();toast(S.regOpen?'Registration is open':'Registration closed')},'pri'],['Close']]);
   const q=qrCanvas(url,440);q.style.width='180px';$('#regQr').appendChild(q);
   $('#regShowEvent').onchange=e=>{$('#regEvBox').hidden=!e.target.checked};
   $('#copyUrl').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){$('#regUrl').select();toast('Press Ctrl+C to copy')}};
