@@ -138,6 +138,8 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
 .sestbl input,.sestbl select{padding:6px 8px;font-size:13px}
 .shiftpill{display:inline-block;background:var(--brand-soft);color:var(--brand);border-radius:6px;padding:1px 6px;font-weight:700;font-size:11px;margin-right:4px}
 #editFields input:not([data-ef=email]),#editExtra,[data-cf]:not([data-cf=mobile]){text-transform:uppercase}
+.porder{display:flex;gap:10px 18px;flex-wrap:wrap;margin:14px 0 4px;padding:10px 12px;background:var(--bg);border-radius:10px;font-size:13px;align-items:center}
+.porder label{display:flex;gap:6px;align-items:center;font-weight:600}.porder select,.porder input{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-weight:500;width:auto}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .cbox{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
 .cbox .code{font-weight:800;color:var(--brand)}
@@ -386,6 +388,11 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
       </div>
       <div class="progress" id="prog"><div></div></div>
       <div class="small muted" id="dlNote" style="margin-top:8px"></div>
+      <div class="porder">
+        <label>Order of cards <select data-s="printOrder" id="pOrder"></select></label>
+        <label>Start a new sheet for <select data-s="printBreak" id="pBreak"></select></label>
+        <label title="For a sheet that is already partly used">Skip first <input type="number" data-s="printSkip" data-num min="0" max="40" value="0" style="width:64px"> places on the first sheet</label>
+      </div>
       <div class="qtip">In the print window choose the <b>same paper size</b>, <b>Scale: 100% / Actual size</b> (not "Fit to page"), and <b>Two-sided → Flip on long edge</b> if your printer supports it. Use 250–300 GSM card and cut along the corner marks.</div>
       <details class="qmore"><summary>More options</summary>
         <div class="row" style="margin-top:10px">
@@ -540,7 +547,7 @@ const DEFAULTS={org:'J.V. ENTERPRISES',subtitle:'Binani Ka Chowk, Bikaner',tagli
  cardW:54,cardH:85.6,radius:0,paper:'A4',paperOrient:'p',paperW:210,paperH:297,layoutMode:'auto',cols:3,rows:3,gap:4,margin:8,photoScale:1,font:'Inter',
  ts:{org:1,title:1,exam:1,name:1,details:1,centre:1,duties:1,footer:1,back:1},
  labels:{father:"Father's Name",mobile:'Mobile',policeStation:'Police Station',id:'ID No.',designation:'Designation',blood:'Blood Group',dob:'Date of Birth',email:'Email',aadhaar:'Aadhaar No.',pan:'PAN No.',voterId:'Voter ID',dl:'Driving Licence',gender:'Gender',age:'Age',centreTag:'EXAM CENTRE',multiTag:'EXAM DUTIES',photo:'Affix recent passport size photo',idText:'ID:',address:'Address',incharge:'Centre in-charge',instr:'Instructions'},
- color:'#7a1f1f',accent:'#f2b705',front:['father','mobile','policeStation'],showCentre:true,maskAadhaar:true,qrMode:'checkin',defaultNeed:2,cardMode:'person',showDuties:true,dutyTime:true,dutyDateFmt:'dmy',savedDesigns:[],activeDesign:'',showQR:true,idPrefix:'JV-',back:true,
+ color:'#7a1f1f',accent:'#f2b705',front:['father','mobile','policeStation'],showCentre:true,maskAadhaar:true,printOrder:'centre',printBreak:'none',printSkip:0,qrMode:'checkin',defaultNeed:2,cardMode:'person',showDuties:true,dutyTime:true,dutyDateFmt:'dmy',savedDesigns:[],activeDesign:'',showQR:true,idPrefix:'JV-',back:true,
  terms:'Valid only for the exam on 17/11/2026 at the centre printed on the front.\nCarry a government photo ID along with this card.\nFollow the instructions of the Centre Superintendent at all times.\nThis card is not transferable.',
  contact:'J.V. Enterprises, Binani Ka Chowk, Bikaner · Mob: 9214405751',signatory:'For J.V. Enterprises',logo:null,signature:null};
 const DPI=300; const PX=mm=>Math.round(mm/25.4*DPI);
@@ -1068,6 +1075,7 @@ function syncSizeUI(){
   $('#radV').textContent=S.radius||0;$('#phV').textContent=Math.round((S.photoScale||1)*100)+'%';
   $('#prevSize').textContent=`Printed size: ${w} × ${h} mm at 300 DPI`;
 }
+function fillPrintOpts(){const o=document.getElementById('pOrder'),b=document.getElementById('pBreak');if(o)o.innerHTML=Object.entries(PRINT_ORDERS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');if(b)b.innerHTML=Object.entries(PRINT_BREAKS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
 function bindDesign(){
   $$('[data-s]').forEach(el=>{const k=el.dataset.s;
     if(el.type==='checkbox')el.checked=!!S[k];else if(el.type==='radio')el.checked=el.value===S[k];else el.value=S[k]??'';
@@ -1342,7 +1350,35 @@ function cardItems(people){const out=[];const mode=sessions.length?(S.cardMode||
     if(mode==='duty')ds.forEach(d=>out.push({r,duties:[d]}));
     else if(mode==='centre'){const g={};ds.forEach(d=>(g[d.centre]=g[d.centre]||[]).push(d));Object.values(g).forEach(v=>out.push({r,duties:v}))}
     else out.push({r,duties:ds})}
-  return out.sort((a,b)=>{const ka=a.duties[0],kb=b.duties[0];return (ka?sesIdx(ka.sid):9999)-(kb?sesIdx(kb.sid):9999)||(ka?ka.centre:'~').localeCompare(kb?kb.centre:'~')||String(a.r.name).localeCompare(String(b.r.name))})}
+  return sortItems(out)}
+/* ---- print order & sheet breaks ---- */
+const PRINT_ORDERS={centre:'Centre (school), then shift, then name',shift:'Date & shift, then centre, then name',name:'Name (A → Z)',id:'ID number',reg:'Registration order (first registered first)',ps:'Police station, then name',pick:'The order I selected people'};
+const PRINT_BREAKS={none:'No – fill every sheet',centre:'Each centre (school)',shift:'Each date & shift',ps:'Each police station'};
+const sesK=it=>{const d=it.duties[0];return d?sesIdx(d.sid):9999};
+const cenK=it=>{const d=it.duties[0];return d?d.centre:'~'};
+const nm=it=>String(it.r.name||'');
+const idNum=it=>{const m=String(it.r.id||'').match(/(\d+)\s*$/);return m?+m[1]:1e9};
+function sortItems(out){
+  const o=S.printOrder||'shift';const pickIdx=new Map([...selected].map((rid,i)=>[rid,i]));
+  const cmp={
+    centre:(a,b)=>cenK(a).localeCompare(cenK(b))||sesK(a)-sesK(b)||nm(a).localeCompare(nm(b)),
+    shift:(a,b)=>sesK(a)-sesK(b)||cenK(a).localeCompare(cenK(b))||nm(a).localeCompare(nm(b)),
+    name:(a,b)=>nm(a).localeCompare(nm(b))||sesK(a)-sesK(b),
+    id:(a,b)=>String(a.r.id||'').replace(/\d+\s*$/,'').localeCompare(String(b.r.id||'').replace(/\d+\s*$/,''))||idNum(a)-idNum(b)||sesK(a)-sesK(b),
+    reg:(a,b)=>(a.r.order||0)-(b.r.order||0)||sesK(a)-sesK(b),
+    ps:(a,b)=>String(a.r.policeStation||'~').localeCompare(String(b.r.policeStation||'~'))||nm(a).localeCompare(nm(b)),
+    pick:(a,b)=>(pickIdx.get(a.r.rid)??1e9)-(pickIdx.get(b.r.rid)??1e9)||sesK(a)-sesK(b),
+  }[o]||((a,b)=>0);
+  return out.sort(cmp)}
+function breakKey(it){const b=S.printBreak||'none';if(b==='centre')return cenK(it);if(b==='shift')return (it.duties[0]||{}).sid||'';if(b==='ps')return it.r.policeStation||'';return ''}
+/** splits card items into sheets: honours "new sheet for each …" and "skip first N places" */
+function paginate(items,per){
+  const pages=[];let cur=[];let slot=Math.min(Math.max(0,parseInt(S.printSkip)||0),per-1);let lastKey=null;
+  for(const it of items){const k=breakKey(it);
+    if(cur.length&&(slot>=per||(S.printBreak&&S.printBreak!=='none'&&k!==lastKey))){pages.push(cur);cur=[];slot=0}
+    if(!cur.length&&slot>=per){slot=0}
+    cur.push({it,slot});slot++;lastKey=k}
+  if(cur.length)pages.push(cur);return pages}
 const inQ=r=>r.status!=='rejected'&&(qSid?dutiesOf(r).some(d=>d.sid===qSid):hasDuty(r));
 let thumbT;
 function renderGenerate(){
@@ -1355,7 +1391,7 @@ function renderGenerate(){
     const cls=!ppl.length?'zero':n===ppl.length?'on':n?'part':'';
     return `<button class="qtile ${cls}" data-qc="${esc(c.code)}"><span class="tick">${cls==='on'?'✓':''}</span><div class="c">${esc(c.code)} <span class="muted small">· ${ppl.length} ${ppl.length===1?'person':'people'}</span></div><div class="n" title="${esc(c.name)}">${esc(c.name)}</div><div class="p">${ppl.map(p=>esc(p.name)).join(', ')||'Nobody assigned'}</div></button>`}).join('');
   const noc=list.filter(r=>!hasDuty(r)).length, iss=list.filter(r=>r.issuedAt).length;const skipped=list.length-new Set(items.map(i=>i.r)).size;
-  const L=sheetLayout();const per=L.fits?L.per:0;const sheets=per?Math.ceil(items.length/per):0;
+  const L=sheetLayout();const per=L.fits?L.per:0;const sheets=per?paginate(items,per).length:0;
   $('#genTitle').textContent=items.length?`${items.length} ${items.length===1?'card':'cards'} ready`+(items.length!==list.length?` for ${list.length-skipped} ${list.length-skipped===1?'person':'people'}`:''):(list.length?'No duties in this shift for the selected people':'No cards selected yet');
   $('#genSub').innerHTML=list.length?(per?`${S.cardW}×${S.cardH} mm cards, ${per} per ${S.paper==='custom'?'sheet':S.paper} sheet → ${sheets} sheet${sheets>1?'s':''}${S.back?' (front + back)':''}. `:`<span style="color:var(--danger)">Cards don't fit on the paper – fix it in Card design → Print sheet.</span> `)+`${noc?`<span style="color:var(--warn)">${noc} without a ${sessions.length?'duty':'centre'}.</span> `:''}${skipped&&qSid?`${skipped} selected people have no duty in this shift. `:''}${iss?`${iss} already printed before.`:''} Hover a card and click ✕ to remove it.`:'Choose people in step 1.';
   $('#btnPDF').disabled=$('#btnPrint').disabled=!items.length||!per;$('#btnZIP').disabled=!items.length;
@@ -1379,6 +1415,7 @@ function renderFind(){const q=norm($('#qFind').value);const box=$('#qFindRes');i
 $('#qFind').oninput=renderFind;
 $('#qFindRes').addEventListener('click',e=>{const b=e.target.closest('[data-qr]');if(!b)return;const id=b.dataset.qr;selected.has(id)?selected.delete(id):selected.add(id);renderAll();renderFind()});
 function prog(p){const e=$('#prog');e.style.display=p==null?'none':'block';e.firstElementChild.style.width=(p||0)*100+'%'}
+function resetSkip(){if((parseInt(S.printSkip)||0)>0){S.printSkip=0;saveSettings();bindDesign();toast('“Skip first places” was reset to 0 for the next sheet',4000)}}
 async function markIssued(list){if(!$('#markIssued').checked)return;const now=new Date().toISOString();list.forEach(r=>{r.issuedAt=now;saveRec(r)});renderTable();renderStats()}
 async function buildPDF(list){/* list = card items {r,duties} */
     await fontsReady;const L=sheetLayout();if(!L.fits)throw new Error('layout');
@@ -1387,18 +1424,21 @@ async function buildPDF(list){/* list = card items {r,duties} */
     const marks=(n,mirror)=>{if(!crop)return;doc.setDrawColor(150);doc.setLineWidth(0.1);for(let i=0;i<n;i++){const c=mirror?cols-1-(i%cols):i%cols,r=Math.floor(i/cols);const X=mx+c*(cw+gap),Y=my+r*(ch+gap);
       [[X,Y],[X+cw,Y],[X,Y+ch],[X+cw,Y+ch]].forEach(([a,bb])=>{doc.line(a-cl,bb,a-0.6,bb);doc.line(a+0.6,bb,a+cl,bb);doc.line(a,bb-cl,a,bb-0.6);doc.line(a,bb+0.6,a,bb+cl)})}};
     const total=list.length*(S.back?2:1);let done=0;
-    for(let p=0;p<list.length;p+=per){const chunk=list.slice(p,p+per);
-      if(p>0)doc.addPage();
-      for(const [i,it] of chunk.entries()){const c=i%cols,rw=Math.floor(i/cols);const cv=await drawFront(it.r,it.duties);doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',mx+c*(cw+gap),my+rw*(ch+gap),cw,ch);prog(++done/total)}
-      marks(chunk.length,false);
-      if(S.back){doc.addPage();for(const [i,it] of chunk.entries()){const c=cols-1-(i%cols),rw=Math.floor(i/cols);const cv=await drawBack(it.r,it.duties);doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',mx+c*(cw+gap),my+rw*(ch+gap),cw,ch);prog(++done/total)}marks(chunk.length,true)}
+    const pages=paginate(list,per);
+    const slotMarks=(arr,mirror)=>{if(!crop)return;doc.setDrawColor(150);doc.setLineWidth(0.1);for(const {slot:i} of arr){const c=mirror?cols-1-(i%cols):i%cols,r=Math.floor(i/cols);const X=mx+c*(cw+gap),Y=my+r*(ch+gap);
+      [[X,Y],[X+cw,Y],[X,Y+ch],[X+cw,Y+ch]].forEach(([a,bb])=>{doc.line(a-cl,bb,a-0.6,bb);doc.line(a+0.6,bb,a+cl,bb);doc.line(a,bb-cl,a,bb-0.6);doc.line(a,bb+0.6,a,bb+cl)})}};
+    for(const [pi,page] of pages.entries()){
+      if(pi>0)doc.addPage();
+      for(const {it,slot:i} of page){const c=i%cols,rw=Math.floor(i/cols);const cv=await drawFront(it.r,it.duties);doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',mx+c*(cw+gap),my+rw*(ch+gap),cw,ch);prog(++done/total)}
+      slotMarks(page,false);
+      if(S.back){doc.addPage();for(const {it,slot:i} of page){const c=cols-1-(i%cols),rw=Math.floor(i/cols);const cv=await drawBack(it.r,it.duties);doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',mx+c*(cw+gap),my+rw*(ch+gap),cw,ch);prog(++done/total)}slotMarks(page,true)}
     }
     prog(null);return doc;
 }
 $('#btnPDF').onclick=async()=>{
   const list=selRecs();if(!list.length)return;const b=$('#btnPDF');b.disabled=true;$('#dlNote').textContent='Building PDF…';
   try{const items=cardItems(list);if(!items.length)throw new Error('none');const doc=await buildPDF(items);const blob=doc.output('blob');$('#dlNote').textContent='';
-    if(await saveFile(`ID-cards-${items.length}.pdf`,blob)){await markIssued(list);toast('PDF saved')}
+    if(await saveFile(`ID-cards-${items.length}.pdf`,blob)){await markIssued(list);toast('PDF saved');resetSkip()}
   }catch(e){console.error(e);toast('Could not build PDF');prog(null)}
   b.disabled=false;
 };
@@ -1407,7 +1447,7 @@ $('#btnPrint').onclick=async()=>{
   // open the window first (inside the click) so pop-up blockers allow it
   let w=null;if(!IN_CLAUDE){try{w=window.open('','_blank');if(w)w.document.write('<p style="font:16px sans-serif;padding:30px">Preparing ID cards… please wait.</p>')}catch(e){w=null}}
   try{const items=cardItems(list);if(!items.length)throw new Error('none');const doc=await buildPDF(items);const blob=doc.output('blob');$('#dlNote').textContent='';
-    if(w){w.location.href=URL.createObjectURL(blob);await markIssued(list);toast('Print window opened – press Ctrl+P there')}
+    if(w){w.location.href=URL.createObjectURL(blob);await markIssued(list);toast('Print window opened – press Ctrl+P there');resetSkip()}
     else if(await saveFile(`Videographer-ID-cards-${list.length}.pdf`,blob)){await markIssued(list);$('#dlNote').textContent='Saved as PDF. Open it and print at 100% (Actual size).'}
   }catch(e){console.error(e);toast('Could not build cards');prog(null);if(w)w.close()}
   b.disabled=false;
@@ -1434,7 +1474,7 @@ document.querySelector('nav').addEventListener('click',e=>{const b=e.target.clos
 function renderAll(){renderFilter();renderTable();renderGenerate();renderCentres();if($('#v-design').classList.contains('on'))renderPreview();if(typeof onRenderAll==='function')onRenderAll()}
 
 const fontsReady=(document.fonts?Promise.race([Promise.all([document.fonts.load(`700 20px Inter`),document.fonts.load(`800 20px Inter`),document.fonts.load(`600 20px "Noto Sans Devanagari"`,'अ')]),new Promise(r=>setTimeout(r,4000))]):Promise.resolve()).catch(()=>{});
-bindDesign();renderAll();initStore();
+fillPrintOpts();bindDesign();renderAll();initStore();
 </script>
 <script>
 /* Photo cropper: move, zoom (wheel / pinch / slider), rotate, brightness & contrast.
@@ -1950,7 +1990,7 @@ function onShowView(v){if(v==='overview')renderOverview();if(v==='messages')rend
 `;document.head.appendChild(st)})();
 const HELP={
   overview:{t:'What is this page?',s:['These boxes show where things stand: how many registered, waiting for review, with a duty, printed, etc. Click <b>To review</b> to jump straight to the people waiting.','<b>Duty coverage</b>: green = centre has enough people for that shift, orange = some missing, red = nobody yet. Click “auto-assign the rest” to fill gaps.','The getting-started list above ticks itself as you finish each step.']},
-  quick:{t:'How to print cards (3 steps)',s:['<b>Pick people</b>: tap “Everyone with a centre”, or tap one or more centre boxes, or search one person. With shifts, first choose the date &amp; shift.','<b>Check</b> the card previews. Hover a card and press ✕ to leave someone out.','<b>Print</b>: “Print cards” opens the PDF – print at 100% / Actual size. Or “Save as PDF”.','<span class="api-inline">Online: <b>More options → Publish digital cards</b> puts each person\'s card on their phone link (send it from Messages).</span>'],tip:'Rejected people are never printed. Printed people are marked “Issued”; after that they can no longer change their own details.'},
+  quick:{t:'How to print cards (3 steps)',s:['<b>Pick people</b>: tap “Everyone with a centre”, or tap one or more centre boxes, or search one person. With shifts, first choose the date &amp; shift.','<b>Check</b> the card previews. Hover a card and press ✕ to leave someone out.','<b>Print</b>: “Print cards” opens the PDF – print at 100% / Actual size. Or “Save as PDF”.','<b>Order of cards</b>: print school-wise, shift-wise, by name, ID, registration order, police station or the order you picked. “Start a new sheet for” keeps each school/shift on its own sheet. “Skip first … places” uses a half-used sheet.','<span class="api-inline">Online: <b>More options → Publish digital cards</b> puts each person\'s card on their phone link (send it from Messages).</span>'],tip:'Rejected people are never printed. Printed people are marked “Issued”; after that they can no longer change their own details.'},
   records:{t:'How to review and assign people',s:['People who register through your link appear with <span class="pill new">NEW</span>. Corrected ones show <span class="pill warn">EDITED</span>. Use the filter “New &amp; edited” to see only them.','Click <b>Edit</b> to check details and photo, then press <b>✓ Approve</b> or <b>✗ Reject…</b> (the person sees your reason and can fix it).','To give a duty: choose the <b>Date &amp; shift</b> at the top, then pick a centre in each person\'s row – or tick several people and use “Assign selected to”.','<span class="pill warn">check</span> means something looks wrong (same mobile/Aadhaar/name, or same photo). Hover it to see why.'],tip:'Faster: Centres &amp; shifts → ⚡ Auto-assign fills all duties for you.'},
   centres:{t:'How to set up centres and shifts',s:['<b>Dates &amp; shifts</b>: press “Add a day (2 shifts)” for each exam day. Change times in the table.','<b>Centres</b>: “Add centre”, or “Import centre list” from Excel (columns: Code, Institution name, Address, In-charge, Mobile).','On each centre press <b>Edit</b> and set “Videographers needed per shift”.','Press <b>⚡ Auto-assign</b> → Preview → Apply. It fills every centre fairly and keeps a person at one centre for the whole day. You can still change anyone by hand afterwards.'],tip:'New exam with different centres? Use ⚙ Exams → New exam (online) or “Remove all centres”.'},
   messages:{t:'How to send duty details on WhatsApp',s:['Check the message on the left – <code>{name}</code>, <code>{duties}</code> etc. are filled in automatically for each person.','Press the green <b>WhatsApp</b> button next to a person (or <b>▶ Send next</b>). WhatsApp opens with the message ready – just press Send.','The person is marked “sent”, so “Not sent yet” shows only who is left.','Day before the exam: choose “Day-before reminder”, set the list to “Everyone with a duty”, and send again.'],tip:'Online: add {card_link} so each person gets their digital ID card on the phone (publish cards first in Print cards → More options).'},
