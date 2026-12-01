@@ -44,6 +44,9 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:10
 .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .toolbar .grow{flex:1;min-width:180px}
 .stat{display:flex;gap:12px;margin:4px 0 14px;flex-wrap:wrap}
+.teambar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;background:transparent;padding:7px 12px;cursor:pointer;color:var(--ink);font:inherit}.seg button.on{background:var(--accent,#2563eb);color:#fff;font-weight:700}
+.tm{white-space:nowrap}.tm.in{border-color:#16a34a;color:#16a34a;font-weight:700}
 .stat div{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;min-width:120px}
 .stat b{display:block;font-size:20px}.stat span{font-size:12px;color:var(--mute)}
 table{width:100%;border-collapse:collapse;background:var(--panel)}
@@ -175,6 +178,13 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
 <!-- RECORDS -->
 <section id="v-records" class="view">
   <div class="stat" id="stats"></div>
+  <div class="teambar" id="teamBar">
+    <b>Show:</b>
+    <span class="seg"><button data-tv="team" id="tvTeam">👥 This exam's team</button><button data-tv="all" id="tvAll">All registered</button></span>
+    <button class="btn sm" id="teamAdd">＋ Add selected to team</button>
+    <button class="btn sm" id="teamRemove">− Remove selected from team</button>
+    <span class="small muted" id="teamInfo"></span>
+  </div>
   <div class="toolbar">
     <input class="grow" type="search" id="q" placeholder="Search name, father, mobile, police station…">
     <select id="filter" style="width:auto;max-width:240px"></select>
@@ -584,9 +594,13 @@ function dutiesOf(r){
   return (r.duties||[]).filter(d=>d.centre&&sessionOf(d.sid)).sort((a,b)=>sesIdx(a.sid)-sesIdx(b.sid));
 }
 const hasDuty=r=>dutiesOf(r).length>0;
+const isTeam=r=>!!r.inTeam||hasDuty(r);
+let teamView=null;/* null = automatic: team if a team exists, else all */
+const teamMode=()=>teamView||(records.some(isTeam)?'team':'all');
 const dutyAt=(r,sid)=>sessions.length?((r.duties||[]).find(d=>d.sid===sid)||{}).centre||'':r.centre||'';
 const atCentre=(r,code,sid)=>dutiesOf(r).some(d=>d.centre===code&&(!sid||d.sid===sid));
 function setDuty(r,sid,centre){
+  if(centre)r.inTeam=true;
   if(!sessions.length||!sid){r.centre=centre;return}
   r.duties=(r.duties||[]).filter(d=>d.sid!==sid&&sessionOf(d.sid));if(centre)r.duties.push({sid,centre});
   const ds=dutiesOf(r);r.centre=ds[0]?ds[0].centre:'';
@@ -760,7 +774,7 @@ function centreOptions(sel,blank='— No centre —'){return `<option value="">$
 
 /* ================= render: records ================= */
 function renderFilter(){const f=$('#filter'),cur=f.value||'all';
-  f.innerHTML=`<option value="all">All videographers</option>${records.some(isNew)?`<option value="new">🆕 New &amp; edited (${records.filter(isNew).length})</option>`:''}<option value="sel">Selected only</option><option value="assigned">${sessions.length?'With a duty':'With a centre'}</option><option value="unassigned">${sessions.length?'No duty':'No centre'}</option><option value="pending">Card not issued</option><option value="issued">Card issued</option><option value="check">Needs checking</option><option value="rejected">Rejected</option>`+
+  f.innerHTML=`<option value="all">No filter</option>${records.some(isNew)?`<option value="new">🆕 New &amp; edited (${records.filter(isNew).length})</option>`:''}<option value="sel">Selected only</option><option value="team">In this exam's team</option><option value="notteam">Not in team</option><option value="assigned">${sessions.length?'With a duty':'With a centre'}</option><option value="unassigned">${sessions.length?'No duty':'No centre'}</option><option value="pending">Card not issued</option><option value="issued">Card issued</option><option value="check">Needs checking</option><option value="rejected">Rejected</option>`+
    centres.map(c=>`<option value="c:${esc(c.code)}">Centre ${esc(c.code)}</option>`).join('');f.value=cur;if(!f.value)f.value='all';
   $('#bulkCentre').innerHTML='<option value="__">Choose centre…</option>'+centreOptions('','— Remove centre —');
   const ap=$('.sesPick');ap.hidden=!sessions.length;if(sessions.length){if(activeSid&&!sessionOf(activeSid))activeSid=sessions[0].sid;
@@ -771,7 +785,10 @@ function markReviewed(r){if(isNew(r)){r.status='reviewed';return true}return fal
 function visible(){
   const qq=norm($('#q').value), f=$('#filter').value||'all';
   return records.filter(r=>{
+    if(teamMode()==='team'&&f!=='notteam'&&!isTeam(r))return false;
     if(f==='sel'&&!selected.has(r.rid))return false;
+    if(f==='team'&&!isTeam(r))return false;
+    if(f==='notteam'&&isTeam(r))return false;
     if(f==='new'&&!isNew(r))return false;
     if(f==='rejected'&&r.status!=='rejected')return false;
     if(f==='assigned'&&!hasDuty(r))return false;
@@ -787,7 +804,9 @@ function visible(){
 function renderStats(){
   const tot=records.length, iss=records.filter(r=>r.issuedAt).length, asg=records.filter(hasDuty).length;
   const nw=records.filter(isNew).length;$('#navNew').hidden=!nw;$('#navNew').textContent=nw;$('#markReviewed').hidden=!records.some(r=>isNew(r)&&selected.has(r.rid));
-  $('#stats').innerHTML=(nw?`<div style="border-color:#2563eb;cursor:pointer" onclick="$('#filter').value='new';renderTable()"><b style="color:#2563eb">${nw}</b><span>New / edited – review</span></div>`:'')+`<div><b>${tot}</b><span>Videographers</span></div><div><b>${asg}</b><span>${sessions.length?'With a duty':'Assigned to a centre'}</span></div><div><b>${selected.size}</b><span>Selected for cards</span></div><div><b>${iss}</b><span>Cards issued</span></div><div><b>${issuesCache.size}</b><span>Need checking</span></div>`;
+  $('#stats').innerHTML=(nw?`<div style="border-color:#2563eb;cursor:pointer" onclick="$('#filter').value='new';renderTable()"><b style="color:#2563eb">${nw}</b><span>New / edited – review</span></div>`:'')+`<div><b>${tot}</b><span>Registered</span></div><div style="cursor:pointer" onclick="teamView='team';renderTable()" title="People picked for this exam"><b>${records.filter(isTeam).length}</b><span>In this exam's team</span></div><div><b>${asg}</b><span>${sessions.length?'With a duty':'Assigned to a centre'}</span></div><div><b>${selected.size}</b><span>Selected for cards</span></div><div><b>${iss}</b><span>Cards issued</span></div><div><b>${issuesCache.size}</b><span>Need checking</span></div>`;
+  {const tm=teamMode(),n=records.filter(isTeam).length;$('#tvTeam').classList.toggle('on',tm==='team');$('#tvAll').classList.toggle('on',tm==='all');$('#tvTeam').textContent=`👥 This exam's team (${n})`;$('#tvAll').textContent=`All registered (${records.length})`;
+   $('#teamInfo').innerHTML=n?(tm==='team'?'Only team members are shown. Switch to <b>All registered</b> to pick more people.':'Tick people, then press <b>＋ Add selected to team</b>.'):'Step 1: tick the people working this exam, press <b>＋ Add selected to team</b>. Step 2: give them centres.'}
   $('#selInfo').innerHTML=selected.size?`<b>${selected.size}</b> selected → Print cards tab`:'';
 }
 function dutyChips(r){const ds=dutiesOf(r);if(!ds.length)return '<span class="small muted">No duty</span>';
@@ -798,16 +817,16 @@ function renderTable(){
   if(!records.length){t.innerHTML=`<tr><td><div class="empty"><h3>No videographers yet</h3><p>Share the registration link, import an Excel/CSV list, or add people one by one.</p>
     <div class="row" style="justify-content:center;margin-top:12px"><button class="btn pri" onclick="$('#fileSheet').click()">⬆ Import Excel / CSV</button><button class="btn local-only" onclick="reloadSeed()">Reload J.V. Enterprises list (41)</button><button class="btn pri api-only" onclick="$('#btnShare').click()">🔗 Share registration link</button></div></div></td></tr>`;renderStats();return}
   const v=visible(); const allSel=v.length&&v.every(r=>selected.has(r.rid));
-  let h=`<thead><tr><th><input type="checkbox" id="chkAll" ${allSel?'checked':''}></th><th>Photo</th><th>ID</th><th>Name</th><th>Father's name</th><th>Mobile</th><th>Police stn.</th><th>${sessions.length?(activeSid?'Centre for '+esc(sesShort(sessionOf(activeSid))):'Duties'):'Exam centre'}</th><th>Card</th><th></th></tr></thead><tbody>`;
+  let h=`<thead><tr><th><input type="checkbox" id="chkAll" ${allSel?'checked':''}></th><th>Photo</th><th>ID</th><th>Name</th><th>Team</th><th>Father's name</th><th>Mobile</th><th>Police stn.</th><th>${sessions.length?(activeSid?'Centre for '+esc(sesShort(sessionOf(activeSid))):'Duties'):'Exam centre'}</th><th>Card</th><th></th></tr></thead><tbody>`;
   for(const r of v){const s=selected.has(r.rid);const iss=issuesCache.get(r.rid);
     h+=`<tr class="${s?'sel':''} ${isNew(r)?'newrow':''}" data-rid="${r.rid}"><td><input type="checkbox" class="rchk" ${s?'checked':''}></td>
     <td class="ph">${r.photo?`<img src="${esc(thumb(r.photo))}" data-ph title="Change photo" loading="lazy">`:`<div class="noph" data-ph title="Add photo (optional)">+</div>`}</td>
-    <td class="small">${esc(r.id)}</td><td><b>${esc(r.name)}</b>${r.status==='new'?' <span class="pill new">NEW</span>':r.status==='edited'?' <span class="pill warn" title="The person corrected their details">EDITED</span>':r.status==='rejected'?` <span class="pill bad" title="${esc(r.rejectReason||'')}">REJECTED</span>`:''}</td><td>${esc(r.father)}</td>
+    <td class="small">${esc(r.id)}</td><td><b>${esc(r.name)}</b>${r.status==='new'?' <span class="pill new">NEW</span>':r.status==='edited'?' <span class="pill warn" title="The person corrected their details">EDITED</span>':r.status==='rejected'?` <span class="pill bad" title="${esc(r.rejectReason||'')}">REJECTED</span>`:''}</td><td><button class="btn sm tm ${isTeam(r)?'in':''}" data-team title="${isTeam(r)?'Click to remove from this exam\'s team':'Click to add to this exam\'s team'}">${isTeam(r)?'✓ In team':'＋ Add'}</button></td><td>${esc(r.father)}</td>
     <td>${esc(r.mobile)}${iss?` <span class="pill warn" title="${esc(iss)}">check</span>`:''}</td><td class="small">${esc(r.policeStation)}</td>
     <td>${sessions.length&&!activeSid?dutyChips(r):`<select class="rcen">${centreOptions(dutyAt(r,activeSid))}</select>`}${sessions.length&&activeSid&&dutiesOf(r).length?`<div class="small muted" style="margin-top:3px">${dutiesOf(r).length} dut${dutiesOf(r).length>1?'ies':'y'} total</div>`:''}</td>
     <td>${r.issuedAt?`<span class="pill ok">Issued ${esc(fmtDate(r.issuedAt))}</span>`:'<span class="pill no">Pending</span>'}</td>
     <td><button class="btn sm" data-edit>Edit</button></td></tr>`}
-  if(!v.length)h+=`<tr><td colspan="10" class="empty">No matches.</td></tr>`;
+  if(!v.length)h+=`<tr><td colspan="11" class="empty">${teamMode()==='team'&&!records.some(isTeam)?'':(teamMode()==='team'?'No team members match. Switch to <b>All registered</b> to add people to the team.':'No matches.')}</td></tr>`;
   t.innerHTML=h+'</tbody>';renderStats();
 }
 $('#tbl').addEventListener('click',e=>{
@@ -817,7 +836,16 @@ $('#tbl').addEventListener('click',e=>{
   if(e.target.classList.contains('rchk')){e.target.checked?selected.add(r.rid):selected.delete(r.rid);tr.classList.toggle('sel',e.target.checked);renderStats();renderGenerate();return}
   if(e.target.closest('[data-ph]')){pickPhotoFor=r;$('#fileOnePhoto').click();return}
   if(e.target.closest('[data-edit]')){openEdit(r);return}
+  if(e.target.closest('[data-team]')){if(isTeam(r))removeFromTeam([r]);else{r.inTeam=true;saveRec(r);renderAll()}return}
 });
+function removeFromTeam(list){const withDuty=list.filter(hasDuty);
+  const go=()=>{list.forEach(r=>{const had=clearAllDuties(r);if(r.inTeam||had){r.inTeam=false;selected.delete(r.rid);saveRec(r)}});toast(list.length+' removed from the team');renderAll()};
+  if(!withDuty.length)return go();
+  showMsg(`<h3 style="margin-top:0">Remove ${list.length} from this exam's team?</h3><p class="small muted">${withDuty.length} of them already have duties – those duties will be cleared. They stay registered and can be added again later.</p>`,[['Remove',go,'danger'],['Cancel']])}
+$('#teamBar').addEventListener('click',e=>{const b=e.target.closest('[data-tv]');if(b){teamView=b.dataset.tv;if($('#filter').value==='notteam'&&teamView==='team')$('#filter').value='all';renderTable()}});
+$('#teamAdd').onclick=()=>{const l=records.filter(r=>selected.has(r.rid)&&!isTeam(r));if(!selected.size){toast('Tick people first (switch to All registered to see everyone)');return}
+  l.forEach(r=>{r.inTeam=true;saveRec(r)});toast(l.length?l.length+' added to this exam\'s team':'They are already in the team');renderAll()};
+$('#teamRemove').onclick=()=>{const l=records.filter(r=>selected.has(r.rid)&&isTeam(r));if(!l.length){toast('Tick team members first');return}removeFromTeam(l)};
 $('#tbl').addEventListener('change',e=>{if(!e.target.classList.contains('rcen'))return;const r=records.find(x=>x.rid===e.target.closest('tr').dataset.rid);
   setDuty(r,activeSid,e.target.value);if(e.target.value)selected.add(r.rid);const wasNew=markReviewed(r);saveRec(r);if(wasNew)renderAll();else{renderStats();renderGenerate();renderCentres()}});
 $('#q').oninput=renderTable;$('#filter').onchange=renderTable;
@@ -1712,6 +1740,7 @@ $('#btnAuto').onclick=()=>{
    <label class="f">Default needed per shift (centres without their own number)</label><input type="number" id="asNeed" min="0" max="50" value="${S.defaultNeed||2}" style="width:100px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)">
    <label class="f"><input type="radio" name="asMode" value="fill" checked> Only fill empty places (keep current duties)</label>
    <label class="f"><input type="radio" name="asMode" value="redo"> Start again for these shifts (replace current duties)</label>
+   <label class="f"><input type="checkbox" id="asTeam" ${records.some(isTeam)?'checked':''}> Only people in this exam's team (${records.filter(isTeam).length})</label>
    <label class="f"><input type="checkbox" id="asApproved" ${records.some(isNew)?'checked':''}> Only approved people (skip new / edited registrations)</label>
    <label class="f"><input type="checkbox" id="asSame" checked> Keep a person at the same centre for both shifts of a day</label>
    <div id="asPrev" class="help" style="margin-top:12px">Press Preview to see the result before anything changes.</div>`,
@@ -1719,14 +1748,14 @@ $('#btnAuto').onclick=()=>{
   const btns=$('#msgBtns').querySelectorAll('button');let plan=null;
   const calc=()=>{S.defaultNeed=Math.max(0,parseInt($('#asNeed').value)||0);
     const sids=[...$('#msgBody').querySelectorAll('[data-as]')].filter(x=>x.checked).map(x=>x.dataset.as);
-    plan=autoPlan(sids,document.querySelector('[name=asMode]:checked').value,$('#asApproved').checked,$('#asSame').checked);
+    plan=autoPlan(sids,document.querySelector('[name=asMode]:checked').value,$('#asApproved').checked,$('#asSame').checked,$('#asTeam').checked);
     $('#asPrev').innerHTML=`<b>${plan.changes.length} duties will be ${plan.redo?'set':'added'}</b>${plan.removed?`, ${plan.removed} current duties replaced`:''}.<br>`+plan.summary.map(x=>`${esc(x.label)}: ${x.filled}/${x.need} filled${x.short?` <span style="color:var(--danger)">– ${x.short} short</span>`:''}`).join('<br>')+
-      (plan.summary.some(x=>x.short)?'<br><span class="small">Not enough eligible people for some shifts. Approve more people or reduce the numbers needed.</span>':'')};
+      (plan.summary.some(x=>x.short)?'<br><span class="small">Not enough eligible people for some shifts. Add more people to the team, approve more people, or reduce the numbers needed.</span>':'')};
   btns[0].onclick=e=>{e.stopPropagation();calc()};
   btns[1].onclick=()=>{if(!plan)calc();applyPlan(plan);$('#msgModal').classList.remove('on')};
 };
-function autoPlan(sids,mode,onlyApproved,sameCentre){
-  const pool=records.filter(r=>eligible(r)&&(!onlyApproved||!isNew(r)));
+function autoPlan(sids,mode,onlyApproved,sameCentre,onlyTeam){
+  const pool=records.filter(r=>eligible(r)&&(!onlyApproved||!isNew(r))&&(!onlyTeam||isTeam(r)));
   const state=new Map(records.map(r=>[r.rid,sessions.length?(r.duties||[]).filter(d=>sessionOf(d.sid)).map(d=>({...d})):(r.centre?[{sid:'',centre:r.centre}]:[])]));
   let removed=0;
   if(mode==='redo')for(const [rid,ds] of state){const before=ds.length;const keep=ds.filter(d=>!sids.includes(d.sid));removed+=before-keep.length;state.set(rid,keep)}
@@ -1991,7 +2020,7 @@ function onShowView(v){if(v==='overview')renderOverview();if(v==='messages')rend
 const HELP={
   overview:{t:'What is this page?',s:['These boxes show where things stand: how many registered, waiting for review, with a duty, printed, etc. Click <b>To review</b> to jump straight to the people waiting.','<b>Duty coverage</b>: green = centre has enough people for that shift, orange = some missing, red = nobody yet. Click “auto-assign the rest” to fill gaps.','The getting-started list above ticks itself as you finish each step.']},
   quick:{t:'How to print cards (3 steps)',s:['<b>Pick people</b>: tap “Everyone with a centre”, or tap one or more centre boxes, or search one person. With shifts, first choose the date &amp; shift.','<b>Check</b> the card previews. Hover a card and press ✕ to leave someone out.','<b>Print</b>: “Print cards” opens the PDF – print at 100% / Actual size. Or “Save as PDF”.','<b>Order of cards</b>: print school-wise, shift-wise, by name, ID, registration order, police station or the order you picked. “Start a new sheet for” keeps each school/shift on its own sheet. “Skip first … places” uses a half-used sheet.','<span class="api-inline">Online: <b>More options → Publish digital cards</b> puts each person\'s card on their phone link (send it from Messages).</span>'],tip:'Rejected people are never printed. Printed people are marked “Issued”; after that they can no longer change their own details.'},
-  records:{t:'How to review and assign people',s:['People who register through your link appear with <span class="pill new">NEW</span>. Corrected ones show <span class="pill warn">EDITED</span>. Use the filter “New &amp; edited” to see only them.','Click <b>Edit</b> to check details and photo, then press <b>✓ Approve</b> or <b>✗ Reject…</b> (the person sees your reason and can fix it).','To give a duty: choose the <b>Date &amp; shift</b> at the top, then pick a centre in each person\'s row – or tick several people and use “Assign selected to”.','<span class="pill warn">check</span> means something looks wrong (same mobile/Aadhaar/name, or same photo). Hover it to see why.'],tip:'Faster: Centres &amp; shifts → ⚡ Auto-assign fills all duties for you.'},
+  records:{t:'How to review and assign people',s:['People who register through your link appear with <span class="pill new">NEW</span>. Corrected ones show <span class="pill warn">EDITED</span>. Use the filter “New &amp; edited” to see only them.','Click <b>Edit</b> to check details and photo, then press <b>✓ Approve</b> or <b>✗ Reject…</b> (the person sees your reason and can fix it).','<b>First pick this exam\'s team:</b> switch to “All registered”, tick the people working this exam and press <b>＋ Add selected to team</b> (or the ＋ Add button in a row). After that the list shows only the team, and you assign centres from it.','To give a duty: choose the <b>Date &amp; shift</b> at the top, then pick a centre in each person\'s row – or tick several people and use “Assign selected to”.','<span class="pill warn">check</span> means something looks wrong (same mobile/Aadhaar/name, or same photo). Hover it to see why.'],tip:'Faster: Centres &amp; shifts → ⚡ Auto-assign fills all duties for you.'},
   centres:{t:'How to set up centres and shifts',s:['<b>Dates &amp; shifts</b>: press “Add a day (2 shifts)” for each exam day. Change times in the table.','<b>Centres</b>: “Add centre”, or “Import centre list” from Excel (columns: Code, Institution name, Address, In-charge, Mobile).','On each centre press <b>Edit</b> and set “Videographers needed per shift”.','Press <b>⚡ Auto-assign</b> → Preview → Apply. It fills every centre fairly and keeps a person at one centre for the whole day. You can still change anyone by hand afterwards.'],tip:'New exam with different centres? Use ⚙ Exams → New exam (online) or “Remove all centres”.'},
   messages:{t:'How to send duty details on WhatsApp',s:['Check the message on the left – <code>{name}</code>, <code>{duties}</code> etc. are filled in automatically for each person.','Press the green <b>WhatsApp</b> button next to a person (or <b>▶ Send next</b>). WhatsApp opens with the message ready – just press Send.','The person is marked “sent”, so “Not sent yet” shows only who is left.','Day before the exam: choose “Day-before reminder”, set the list to “Everyone with a duty”, and send again.'],tip:'Online: add {card_link} so each person gets their digital ID card on the phone (publish cards first in Print cards → More options).'},
   attendance:{t:'How check-in works on exam day',s:['Press <b>🔑 Set staff PIN</b> once for this exam (or “Generate random PIN”).','Press <b>📲 Staff check-in link</b> and send that link + PIN to your staff at each centre.','Staff open the link, type the PIN once, then scan each videographer\'s card QR and tap <b>Mark present</b>.','This page updates every 30 seconds. You can also press <b>Mark</b> yourself for anyone.'],tip:'QR check-in needs cards printed with “QR code contains: Check-in link” (Card design → Back side) – that is the default online.'},
@@ -2010,6 +2039,7 @@ function renderGetStarted(){
   const steps=[
     ...(API?[['Share the registration link','People register themselves with photo','share',records.some(r=>r.source==='self')]]:[['Add people','Import Excel or add people one by one','records',records.length>0]]),
     ['Review new registrations','Approve or reject each person','new',records.length>0&&!records.some(isNew)],
+    ['Pick this exam\'s team','People → tick → ＋ Add selected to team','records',records.some(isTeam)],
     ['Add exam dates & shifts','Centres & shifts → Add a day','centres',sessions.length>0],
     ['Add exam centres','With how many people each needs','centres',centres.length>0],
     ['Assign duties','⚡ Auto-assign does it in one click','auto',records.some(r=>dutiesOf(r).length)],

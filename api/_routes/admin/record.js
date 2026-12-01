@@ -102,8 +102,9 @@ export default async function handler(req, res) {
         duties: cleanDuties(b.duties),
         issuedAt: b.issuedAt ? clean(b.issuedAt, 40) : null,
         sentAt: b.sentAt ? clean(b.sentAt, 40) : null,
+        inTeam: b.inTeam === true,
       };
-      if (prev || set.centre || set.duties.length || set.issuedAt || set.sentAt) {
+      if (prev || set.centre || set.duties.length || set.issuedAt || set.sentAt || set.inTeam) {
         await aCol.updateOne({ _id }, { $set: set }, { upsert: true });
       }
       a = await aCol.findOne({ _id });

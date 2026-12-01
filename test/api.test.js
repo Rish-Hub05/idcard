@@ -58,6 +58,17 @@ await t('admin record save splits person / exam data', async () => {
   assert.equal(r.status, 200);
   const a = await mockDb.collection('assign').findOne({ _id: examId() + ':' + r0.rid }); assert.equal(a.duties.length, 1);
 });
+await t('team membership (inTeam) is saved per exam only', async () => {
+  const r0 = data.data.recs.find((r) => r.rid === 'old1') ;
+  const other = (await call('admin/data.js', { query: { exam: examId() } })).data.recs.find((r) => r.rid !== r0.rid && !r.centre && !(r.duties||[]).length);
+  assert.ok(other, 'need an unassigned person'); {
+    let r = await call('admin/record.js', { method: 'PUT', query: { rid: other.rid, exam: examId() }, body: { ...other, inTeam: true } }); assert.equal(r.status, 200);
+    let a = await mockDb.collection('assign').findOne({ _id: examId() + ':' + other.rid }); assert.equal(a.inTeam, true);
+    const d = await call('admin/data.js', { query: { exam: examId() } }); assert.equal(d.data.recs.find((x) => x.rid === other.rid).inTeam, true);
+    r = await call('admin/record.js', { method: 'PUT', query: { rid: other.rid, exam: examId() }, body: { ...other, inTeam: 'yes' } });
+    a = await mockDb.collection('assign').findOne({ _id: examId() + ':' + other.rid }); assert.equal(a.inTeam, false);
+  }
+});
 await t('new exam is separate; design copied', async () => {
   await call('admin/meta.js', { method: 'PUT', query: { key: 'settings', exam: examId() }, body: { value: { org: 'JV', cardW: 60, regOpen: true } } });
   const r = await call('admin/exams.js', { method: 'POST', body: { name: 'Patwari 2027', copyFrom: examId() } }); assert.equal(r.status, 200);

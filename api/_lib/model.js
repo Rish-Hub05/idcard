@@ -11,9 +11,9 @@ export const PERSON_TEXT = {
   id: 40, name: 80, father: 80, mobile: 20, policeStation: 60, address: 250, designation: 60, blood: 5, dob: 20, email: 100,
   pan: 20, voterId: 30, dl: 30, gender: 10, age: 5, status: 20, rejectReason: 300, source: 10, photoFile: 120, createdAt: 40, sno: 10, selfEditedAt: 40,
 };
-export const ASSIGN_KEYS = ['centre', 'duties', 'issuedAt', 'sentAt'];
+export const ASSIGN_KEYS = ['centre', 'duties', 'issuedAt', 'sentAt', 'inTeam'];
 // settings keys that belong to the public registration form (stored globally, not per exam)
-export const REG_KEYS = ['regOpen', 'regTitle', 'regNote', 'regShowEvent', 'regEvent', 'regEventDate', 'regClosedNote', 'selfEdit', 'idPrefix', 'org', 'subtitle', 'color', 'accent', 'logo'];
+export const REG_KEYS = ['regOrg', 'regSubtitle', 'regOpen', 'regTitle', 'regNote', 'regShowEvent', 'regEvent', 'regEventDate', 'regClosedNote', 'selfEdit', 'idPrefix', 'org', 'subtitle', 'color', 'accent', 'logo'];
 export const SELF_FIELDS = ['name', 'father', 'mobile', 'gender', 'dob', 'age', 'address', 'policeStation', 'blood', 'email', 'aadhaarEnc', 'aadhaarHash', 'aadhaarLast4', 'photo', 'photoPublicId', 'photoType'];
 
 export const newId = (p) => p + crypto.randomBytes(6).toString('hex');
@@ -75,6 +75,7 @@ export function adminView(p, a, examId) {
     duties: a?.duties || [],
     issuedAt: a?.issuedAt || null,
     sentAt: a?.sentAt || null,
+    inTeam: !!a?.inTeam,
     checkins: a?.checkins || [],
     cardAt: a?.cardAt || null,
     tokens: {
