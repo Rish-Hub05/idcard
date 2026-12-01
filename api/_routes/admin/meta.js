@@ -31,6 +31,7 @@ export default async function handler(req, res) {
       const list = (Array.isArray(b.list) ? b.list.slice(0, 500) : []).map((c) => ({
         code: clean(c?.code, 20).toUpperCase(), name: clean(c?.name, 150).toUpperCase(), address: clean(c?.address, 250).toUpperCase(),
         incharge: clean(c?.incharge, 80).toUpperCase(), mobile: clean(c?.mobile, 20), rooms: clean(c?.rooms, 6), need: clean(c?.need, 4),
+        phone: clean(c?.phone, 30), capacity: clean(c?.capacity, 6),
       })).filter((c) => c.code && c.name);
       await setMeta('centres:' + examId, list);
     } else {

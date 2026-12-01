@@ -222,6 +222,7 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
   <div class="toolbar">
     <div class="grow muted small">Each card shows the videographer's exam centre. Change assignments on the Videographers tab (dropdown per person).</div>
     <button class="btn" id="btnCentreImport">⬆ Import centre list</button>
+    <button class="btn" id="btnCentreSample" title="Download an Excel file with the right columns">⬇ Sample format</button>
     <button class="btn" id="btnCentreAdd">＋ Add centre</button>
     <button class="btn pri" id="btnAuto">⚡ Auto-assign</button>
     <button class="btn danger" id="btnCentreClear">🗑 Remove all centres</button>
@@ -1030,7 +1031,7 @@ function renderCentres(){
       :(ppl.length?`<ul class="small">${ppl.map(p=>`<li>${esc(p.name)} <span class="muted">${esc(p.mobile||'')}</span></li>`).join('')}</ul>`:'');
     return `<div class="cbox"><div class="row" style="justify-content:space-between"><span class="code">${esc(c.code)}</span><span class="pill ${ppl.length?'ok':'no'}">${ppl.length} ${sessions.length?'people':'assigned'}</span></div>
     <div style="font-weight:700;margin-top:4px">${esc(c.name)}</div><div class="small muted">${esc(c.address||'')}</div>
-    <div class="small" style="margin-top:6px">In-charge: ${esc(c.incharge||'—')} ${c.mobile?'· '+esc(c.mobile):''}${c.rooms?` · ${c.rooms} rooms`:''} · <b>needs ${needOf(c)}</b>/shift</div>
+    <div class="small" style="margin-top:6px">In-charge: ${esc(c.incharge||'—')} ${c.mobile?'· '+esc(c.mobile):''}${c.rooms?` · ${c.rooms} rooms`:''}${c.phone?` · ☎ ${esc(c.phone)}`:''}${c.capacity?` · ${esc(c.capacity)} candidates`:''} · <b>needs ${needOf(c)}</b>/shift</div>
     ${list}
     <div class="row" style="margin-top:8px"><button class="btn sm" data-cedit="${i}">Edit</button><button class="btn sm" data-csel="${esc(c.code)}">Select these</button><button class="btn sm danger" data-cdel="${i}">Delete</button></div></div>`}).join('')||'<div class="empty">No centres yet.</div>';
   const un=records.filter(r=>!hasDuty(r));
@@ -1042,7 +1043,7 @@ $('#centreGrid').addEventListener('click',e=>{const b=e.target.closest('button')
   if(b.dataset.cedit)editCentre(+b.dataset.cedit);
 });
 function editCentre(i){const c=i>=0?centres[i]:{code:'',name:'',address:'',incharge:'',mobile:'',rooms:''};
-  const F=[['code','Centre code'],['name','Institution name'],['address','Address'],['incharge','In-charge'],['mobile','In-charge mobile'],['rooms','Rooms'],['need','Videographers needed per shift']];
+  const F=[['code','Centre code'],['name','Institution name'],['address','Address'],['incharge','In-charge'],['mobile','In-charge mobile'],['phone','Centre phone'],['rooms','Rooms'],['capacity','Candidate capacity'],['need','Videographers needed per shift']];
   showMsg(`<h3 style="margin-top:0">${i>=0?'Edit':'Add'} centre</h3>${F.map(([k,l])=>`<label class="f">${l}</label><input type="text" data-cf="${k}" value="${esc(c[k]??'')}">`).join('')}`,
    [['Save',()=>{const n={};$$('[data-cf]').forEach(x=>n[x.dataset.cf]=safeText(x.value).toUpperCase());if(!n.code||!n.name){toast('Code and name are required');return}
      if(i>=0){const old=centres[i].code;centres[i]=n;if(old!==n.code)records.forEach(r=>{let ch=false;(r.duties||[]).forEach(d=>{if(d.centre===old){d.centre=n.code;ch=true}});if(r.centre===old){r.centre=n.code;ch=true}if(ch)saveRec(r)})}else centres.push(n);
@@ -1052,13 +1053,80 @@ $('#btnCentreClear').onclick=()=>{if(!centres.length){toast('No centres to remov
   showMsg(`<h3 style="margin-top:0">Remove all ${centres.length} centres?</h3><p class="small muted">Use this before a new exam. Everyone's centre assignment is cleared too. People are not deleted.</p>`,
    [['Remove all',()=>{centres=[];records.forEach(r=>{if(clearAllDuties(r))saveRec(r)});saveCentres();renderAll();toast('All centres removed')},'danger'],['Cancel']])};
 $('#btnCentreImport').onclick=()=>$('#fileCentres').click();
+const CEN_FIELDS=[
+ ['code','Centre code *',['centrecode','centercode','examcentrecode','code','centreno','centerno','centrenumber','centernumber','kendrakod','kendra']],
+ ['name','Centre / school name *',['nameofexamination','examinationcentre','examcentre','institution','centrename','centername','schoolname','collegename','nameofcentre','nameofcenter','nameofschool','name','school','college','venue','centre','center']],
+ ['address','Address',['address','location','pata','venueaddress']],
+ ['phone','Centre phone',['centrephone','centerphone','phone','landline','telephone','tel']],
+ ['capacity','Candidate capacity',['capacity','candidates','candidate','seats','strength','students','allotted']],
+ ['rooms','Rooms',['rooms','room','halls','hall']],
+ ['incharge','In-charge name',['incharge','superintendent','coordinator','principal','contactperson']],
+ ['mobile','In-charge mobile',['inchargemobile','mobile','mob','contact','whatsapp']],
+ ['need','Videographers needed per shift',['videographer','needed','required','need']]];
+function cenGuess(head,body){const used=new Set(),map={};const H=head.map(h=>norm(h));
+  for(const [k,,keys] of CEN_FIELDS){for(const key of keys){const i=H.findIndex((h,j)=>!used.has(j)&&h&&(h===key||h.includes(key))&&!(k==='name'&&/code|no$|number|incharge/.test(h))&&!(k==='mobile'&&/centrephone|landline/.test(h)));if(i>=0){used.add(i);map[k]=i;break}}}
+  const cols=Math.max(head.length,...body.slice(0,30).map(r=>r.length));const vals=j=>body.slice(0,30).map(r=>String(r[j]??'').trim()).filter(Boolean);
+  if(map.code===undefined){for(let j=0;j<cols;j++){if(used.has(j))continue;const v=vals(j);if(v.length&&v.filter(x=>/^[A-Z0-9][A-Z0-9\-\/ .]{1,14}$/i.test(x)&&/\d/.test(x)&&!/^\d{10}$/.test(x)).length>=v.length*0.8&&new Set(v).size===v.length){map.code=j;used.add(j);break}}}
+  if(map.name===undefined){let best=-1,bl=0;for(let j=0;j<cols;j++){if(used.has(j))continue;const v=vals(j);const al=v.reduce((a,x)=>a+(/[A-Za-zऀ-ॿ]/.test(x)?x.length:0),0)/(v.length||1);if(al>bl){bl=al;best=j}}if(best>=0&&bl>3){map.name=best;used.add(best)}}
+  return map}
+function cenFindHeader(aoa){let bestI=0,bestS=-1;
+  for(let i=0;i<Math.min(15,aoa.length);i++){const raw=aoa[i].map(x=>String(x).trim());const r=raw.map(x=>norm(x));const filled=r.filter(Boolean).length;if(filled<2)continue;if(raw.some(x=>/\d{3,}/.test(x)))continue;
+    const score=r.filter(h=>h&&CEN_FIELDS.some(([,,keys])=>keys.some(k=>h.includes(k)))).length*10+(r.every(h=>!/^\d+$/.test(h))?1:0);
+    if(score>bestS){bestS=score;bestI=i}}
+  return bestS>=10?bestI:-1}
+function cenRow(row,map,split){const get=k=>map[k]===undefined||map[k]===''?'':safeText(String(row[map[k]]??'').replace(/\s*\n\s*/g,' ')).replace(/\s+/g,' ').trim();
+  const code=get('code');let name=get('name');if(!code||!name)return null;let address=get('address'),phone=get('phone');
+  const pm=name.match(/[,;]?\s*(?:phone|ph|tel|mob(?:ile)?|contact)\s*(?:no\.?)?\s*[:.\-]?\s*([\d][\d\s\-\/]{5,})\s*$/i);
+  if(pm){phone=phone||pm[1].replace(/\s+/g,'').replace(/-+$/,'');name=name.slice(0,pm.index).trim()}
+  name=name.replace(/[,\s]+$/,'');
+  if(split&&!address&&name.includes(',')){const i=name.indexOf(',');address=name.slice(i+1).trim().replace(/^[,\s]+/,'');name=name.slice(0,i).trim()}
+  const c={code:(/^\d+$/.test(code)&&code.length<5?code.padStart(5,'0'):code).toUpperCase(),name:name.toUpperCase(),address:address.toUpperCase(),incharge:get('incharge').toUpperCase(),
+    mobile:get('mobile').replace(/[^\d+]/g,'').slice(-13),phone:phone.slice(0,30),rooms:get('rooms').replace(/\D/g,''),capacity:get('capacity').replace(/\D/g,''),need:get('need').replace(/\D/g,'')};
+  return c}
 $('#fileCentres').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
-    const pick=(r,keys)=>{for(const h of Object.keys(r)){const n=norm(h);if(keys.some(k=>n.includes(k)))return String(r[h]).trim()}return ''};
-    let n=0;rows.forEach(r=>{const code=pick(r,['code']);const name=pick(r,['institution','centre','center','school','name']);if(!code||!name)return;
-      const c={code:code.padStart(5,'0'),name,address:pick(r,['address']),incharge:pick(r,['incharge']),mobile:pick(r,['mobile']),rooms:pick(r,['room'])};
-      const i=centres.findIndex(x=>x.code===c.code);if(i>=0)centres[i]=c;else centres.push(c);n++});
-    centres.sort((a,b)=>a.code.localeCompare(b.code));saveCentres();renderAll();toast(`Imported ${n} centres`)}catch(err){toast('Could not read that file')}};
+  let aoa;
+  try{const isText=/\.(csv|txt|tsv)$/i.test(f.name);let wb;
+    if(isText){let txt=await f.text();if(txt.charCodeAt(0)===0xFEFF)txt=txt.slice(1);
+      const lines=txt.split(/\r?\n/).filter(l=>l.trim()).slice(0,20);const d=[',',';','\t','|'].map(c=>[c,lines.reduce((n,l)=>n+(l.split(c).length>1?l.split(c).length:0),0)]).sort((a,b)=>b[1]-a[1])[0][0];
+      wb=XLSX.read(txt,{type:'string',raw:true,FS:d})}
+    else wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    const sh=wb.SheetNames.map(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false,blankrows:false})).sort((a,b)=>b.length-a.length)[0]||[];
+    aoa=sh.filter(r=>r.some(x=>String(x).trim()))}catch(err){console.error(err);toast('Could not read that file. Save it as .xlsx or .csv and try again.');return}
+  if(aoa.length<1){toast('That file looks empty');return}
+  let hi=cenFindHeader(aoa);const head=hi>=0?aoa[hi].map(x=>String(x).trim()):aoa[0].map((_,j)=>'');const body=aoa.slice(hi>=0?hi+1:0);
+  const map=cenGuess(head,body);
+  const ncol=Math.max(head.length,...body.slice(0,50).map(r=>r.length));
+  const L=j=>String.fromCharCode(65+(j%26));
+  const colOpts=sel=>'<option value="">— not in file —</option>'+Array.from({length:ncol},(_,j)=>{const ex=String((body.find(r=>String(r[j]??'').trim())||[])[j]??'').replace(/\s+/g,' ').slice(0,28);
+    return `<option value="${j}" ${sel===j?'selected':''}>Column ${L(j)}${head[j]?': '+esc(head[j].slice(0,30)):''}${ex?' (e.g. '+esc(ex)+')':''}</option>`}).join('');
+  showMsg(`<h3 style="margin-top:0">Import centres from “${esc(f.name)}”</h3>
+   <p class="small muted">We matched your columns automatically. Check each one below – change a dropdown if something is wrong. Only <b>Centre code</b> and <b>Name</b> are required.</p>
+   <div style="display:grid;grid-template-columns:200px 1fr;gap:6px 10px;align-items:center">${CEN_FIELDS.map(([k,l])=>`<label class="small"><b>${l}</b></label><select data-cm="${k}">${colOpts(map[k])}</select>`).join('')}</div>
+   <label class="f"><input type="checkbox" id="cmSplit" checked> If there is no address column, take the address and phone out of the name (text after the first comma)</label>
+   <label class="f"><input type="checkbox" id="cmReplace"> Remove the centres already in this exam first (otherwise same code = updated, new code = added)</label>
+   <div id="cmPrev" class="help" style="margin-top:10px;overflow:auto;max-height:220px"></div>`,
+   [['Import',()=>doImp(),'pri'],['Cancel']]);
+  const cur=()=>{const m={};$$('[data-cm]').forEach(x=>{if(x.value!=='')m[x.dataset.cm]=+x.value});return m};
+  const parse=()=>{const m=cur(),sp=$('#cmSplit').checked;const out=[],seen=new Set();let skipped=0;
+    for(const r of body){const c=cenRow(r,m,sp);if(!c||/^(centre|center)?code$/i.test(norm(c.code))){skipped++;continue}if(seen.has(c.code)){skipped++;continue}seen.add(c.code);out.push(c)}return {out,skipped,m}};
+  const prev=()=>{const {out,skipped,m}=parse();
+    if(m.code===undefined||m.name===undefined){$('#cmPrev').innerHTML='<b style="color:var(--danger)">Choose which column has the centre code and which has the name.</b>';return}
+    $('#cmPrev').innerHTML=`<b>${out.length} centres will be imported</b>${skipped?` · ${skipped} rows skipped (blank code/name or repeated)`:''}<table class="small" style="margin-top:6px;width:100%"><tr><th>Code</th><th>Name</th><th>Address</th><th>Phone</th><th>Capacity</th></tr>${out.slice(0,5).map(c=>`<tr><td>${esc(c.code)}</td><td>${esc(c.name)}</td><td>${esc(c.address)}</td><td>${esc(c.phone)}</td><td>${esc(c.capacity)}</td></tr>`).join('')}</table>${out.length>5?'<div class="small muted">…and '+(out.length-5)+' more</div>':''}`};
+  $('#msgBody').addEventListener('change',prev);prev();
+  function doImp(){const {out,m}=parse();if(m.code===undefined||m.name===undefined||!out.length){toast('Nothing imported – choose the code and name columns');return}
+    if($('#cmReplace').checked)centres=[];
+    for(const c of out){const i=centres.findIndex(x=>x.code===c.code);const p=i>=0?centres[i]:null;
+      if(p){for(const k of Object.keys(c))if(!c[k]&&p[k])c[k]=p[k];centres[i]=c}else centres.push(c)}
+    centres.sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));saveCentres();renderAll();toast(`Imported ${out.length} centres`)}
+};
+$('#btnCentreSample').onclick=async()=>{
+  const rows=[['Centre Code','Centre Name','Address','Centre Phone','Capacity','Rooms','In-charge Name','In-charge Mobile','Videographers Needed'],
+    ['08-0002','GOVT. SADUL SR. SEC. SCHOOL','INSIDE KOTE GATE, BIKANER','1512544376',360,15,'R.K. SHARMA','9876543210',2],
+    ['08-0003','GOVT. SAHEED MAJOR JAMES THOMAS SR. SEC. SCHOOL','NEAR TULSI CIRCLE, MODERN MARKET, BIKANER','1512544359',240,10,'','',2]];
+  const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[12,46,44,14,10,8,20,16,20].map(w=>({wch:w}));
+  rows.slice(1).forEach((_,i)=>{const a='A'+(i+2);if(ws[a]){ws[a].t='s';ws[a].z='@'}});
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Centres');
+  await saveFile('centre-list-format.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})))};
 
 /* ================= export ================= */
 async function getDL(){try{return IN_CLAUDE?await claude.use('downloads'):null}catch(e){return null}}
@@ -2021,7 +2089,7 @@ const HELP={
   overview:{t:'What is this page?',s:['These boxes show where things stand: how many registered, waiting for review, with a duty, printed, etc. Click <b>To review</b> to jump straight to the people waiting.','<b>Duty coverage</b>: green = centre has enough people for that shift, orange = some missing, red = nobody yet. Click “auto-assign the rest” to fill gaps.','The getting-started list above ticks itself as you finish each step.']},
   quick:{t:'How to print cards (3 steps)',s:['<b>Pick people</b>: tap “Everyone with a centre”, or tap one or more centre boxes, or search one person. With shifts, first choose the date &amp; shift.','<b>Check</b> the card previews. Hover a card and press ✕ to leave someone out.','<b>Print</b>: “Print cards” opens the PDF – print at 100% / Actual size. Or “Save as PDF”.','<b>Order of cards</b>: print school-wise, shift-wise, by name, ID, registration order, police station or the order you picked. “Start a new sheet for” keeps each school/shift on its own sheet. “Skip first … places” uses a half-used sheet.','<span class="api-inline">Online: <b>More options → Publish digital cards</b> puts each person\'s card on their phone link (send it from Messages).</span>'],tip:'Rejected people are never printed. Printed people are marked “Issued”; after that they can no longer change their own details.'},
   records:{t:'How to review and assign people',s:['People who register through your link appear with <span class="pill new">NEW</span>. Corrected ones show <span class="pill warn">EDITED</span>. Use the filter “New &amp; edited” to see only them.','Click <b>Edit</b> to check details and photo, then press <b>✓ Approve</b> or <b>✗ Reject…</b> (the person sees your reason and can fix it).','<b>First pick this exam\'s team:</b> switch to “All registered”, tick the people working this exam and press <b>＋ Add selected to team</b> (or the ＋ Add button in a row). After that the list shows only the team, and you assign centres from it.','To give a duty: choose the <b>Date &amp; shift</b> at the top, then pick a centre in each person\'s row – or tick several people and use “Assign selected to”.','<span class="pill warn">check</span> means something looks wrong (same mobile/Aadhaar/name, or same photo). Hover it to see why.'],tip:'Faster: Centres &amp; shifts → ⚡ Auto-assign fills all duties for you.'},
-  centres:{t:'How to set up centres and shifts',s:['<b>Dates &amp; shifts</b>: press “Add a day (2 shifts)” for each exam day. Change times in the table.','<b>Centres</b>: “Add centre”, or “Import centre list” from Excel (columns: Code, Institution name, Address, In-charge, Mobile).','On each centre press <b>Edit</b> and set “Videographers needed per shift”.','Press <b>⚡ Auto-assign</b> → Preview → Apply. It fills every centre fairly and keeps a person at one centre for the whole day. You can still change anyone by hand afterwards.'],tip:'New exam with different centres? Use ⚙ Exams → New exam (online) or “Remove all centres”.'},
+  centres:{t:'How to set up centres and shifts',s:['<b>Dates &amp; shifts</b>: press “Add a day (2 shifts)” for each exam day. Change times in the table.','<b>Centres</b>: “Add centre”, or “Import centre list” from Excel or CSV. Any layout works: after choosing the file you see which column is which and a preview, and can fix a column before importing. Not sure? Press <b>⬇ Sample format</b> and fill that in.','On each centre press <b>Edit</b> and set “Videographers needed per shift”.','Press <b>⚡ Auto-assign</b> → Preview → Apply. It fills every centre fairly and keeps a person at one centre for the whole day. You can still change anyone by hand afterwards.'],tip:'New exam with different centres? Use ⚙ Exams → New exam (online) or “Remove all centres”.'},
   messages:{t:'How to send duty details on WhatsApp',s:['Check the message on the left – <code>{name}</code>, <code>{duties}</code> etc. are filled in automatically for each person.','Press the green <b>WhatsApp</b> button next to a person (or <b>▶ Send next</b>). WhatsApp opens with the message ready – just press Send.','The person is marked “sent”, so “Not sent yet” shows only who is left.','Day before the exam: choose “Day-before reminder”, set the list to “Everyone with a duty”, and send again.'],tip:'Online: add {card_link} so each person gets their digital ID card on the phone (publish cards first in Print cards → More options).'},
   attendance:{t:'How check-in works on exam day',s:['Press <b>🔑 Set staff PIN</b> once for this exam (or “Generate random PIN”).','Press <b>📲 Staff check-in link</b> and send that link + PIN to your staff at each centre.','Staff open the link, type the PIN once, then scan each videographer\'s card QR and tap <b>Mark present</b>.','This page updates every 30 seconds. You can also press <b>Mark</b> yourself for anyone.'],tip:'QR check-in needs cards printed with “QR code contains: Check-in link” (Card design → Back side) – that is the default online.'},
   reports:{t:'Ready-made PDFs',s:['<b>Centre duty sheets</b>: one page per centre and shift with photos and signature columns – send to each centre in-charge.','<b>Attendance register</b>: list per shift with Present/Absent (filled in automatically if QR check-in was used).','<b>Letter to the authority</b>: your letterhead + covering letter + full list – edit To, Subject and text, then download.']},
