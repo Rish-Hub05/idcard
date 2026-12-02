@@ -35,7 +35,7 @@ function collection(name) {
     async updateOne(filter, upd, opts = {}) {
       let i = rows.findIndex((x) => match(x, filter));
       if (i < 0) { if (!opts.upsert) return { matchedCount: 0 }; rows.push(clone({ ...filter, ...(upd.$setOnInsert || {}) })); i = rows.length - 1; }
-      Object.assign(rows[i], clone(upd.$set || {}));
+      Object.assign(rows[i], clone(upd.$set || {})); for (const k of Object.keys(upd.$unset || {})) delete rows[i][k];
       for (const [k, v] of Object.entries(upd.$inc || {})) rows[i][k] = (rows[i][k] || 0) + v;
       return { matchedCount: 1 };
     },

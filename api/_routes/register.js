@@ -1,6 +1,6 @@
 // Public: self-registration with photo.
 import { people, getMeta, nextSeq } from '../_lib/db.js';
-import { ensureKeyMatches, ok, fail, onlyMethods, body, validatePerson, uploadImage, rateLimited, makeToken, setAadhaar, aadhaarHash, audit, sameOrigin } from '../_lib/util.js';
+import { ensureKeyMatches, ok, fail, onlyMethods, body, validatePerson, uploadImage, rateLimited, makeToken, setAadhaar, aadhaarHash, audit, sameOrigin, aadhaarDocMode, checkAadhaarDocs, deleteImage } from '../_lib/util.js';
 import { newId } from '../_lib/model.js';
 
 export default async function handler(req, res) {
@@ -17,7 +17,9 @@ export default async function handler(req, res) {
     const settings = (await getMeta('settings', {})) || {};
     if (settings.regOpen === false) return fail(res, 403, 'Registration is closed.');
 
-    const { r, errors } = validatePerson(b, { requirePhoto: true });
+    const docMode = aadhaarDocMode(settings);
+    const { r, errors: e0 } = validatePerson(b, { requirePhoto: true });
+    const errors = { ...e0, ...checkAadhaarDocs(b, docMode) };
     if (Object.keys(errors).length) return fail(res, 400, 'Please fix the highlighted fields', { errors });
 
     const col = await people();
@@ -25,6 +27,14 @@ export default async function handler(req, res) {
     if (dup) return fail(res, 409, `This Aadhaar number is already registered (ID ${dup.id || ''}). Use “Correct your details” at the top of the form to change your details.`, { errors: { aadhaar: 'Already registered' } });
 
     const photo = await uploadImage(b.photo, 'registrations', { face: true });
+    const docs = {};
+    try {
+      if (docMode !== 'off' && b.aadhaarFront) docs.aadhaarFrontId = (await uploadImage(b.aadhaarFront, 'aadhaar', { doc: true })).publicId;
+      if (docMode !== 'off' && b.aadhaarBack) docs.aadhaarBackId = (await uploadImage(b.aadhaarBack, 'aadhaar', { doc: true })).publicId;
+    } catch (e) {
+      await deleteImage(photo.publicId, photo.type); if (docs.aadhaarFrontId) await deleteImage(docs.aadhaarFrontId, 'authenticated');
+      throw e;
+    }
     const seq = await nextSeq('regId');
     const prefix = String(settings.idPrefix || 'JV-').replace(/[^\w\-\/]/g, '').slice(0, 10);
     const doc = setAadhaar({
@@ -34,6 +44,7 @@ export default async function handler(req, res) {
       designation: 'Videographer',
       photoPublicId: photo.publicId,
       photoType: photo.type,
+      ...docs,
       status: 'new',
       source: 'self',
       tokenVer: 0,

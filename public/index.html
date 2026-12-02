@@ -38,6 +38,13 @@ textarea{min-height:76px;resize:vertical}
 .ph .box{width:104px;height:130px;border-radius:10px;background:#eef0f3 center/cover no-repeat;display:grid;place-items:center;color:var(--mute);font-size:34px;flex:none}
 .ph .t b{display:block;font-size:16px}
 .ph .t span{font-size:13px;color:var(--mute)}
+.adocs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.adoc{border:2px dashed var(--line);border-radius:14px;padding:10px;cursor:pointer;background:#fafbfc;text-align:center}
+.adoc .box{aspect-ratio:1.586;border-radius:8px;background:#eef0f3 center/cover no-repeat;display:grid;place-items:center;color:var(--mute);font-size:28px;margin-bottom:8px}
+.adoc b{display:block;font-size:14.5px}.adoc span{font-size:12.5px;color:var(--mute)}
+.adoc.ok{border-style:solid;border-color:#12805c}.bad .adoc{border-color:var(--err)}
+.privacy{font-size:12.5px;color:var(--mute);margin-top:10px}
+@media(max-width:380px){.adocs{grid-template-columns:1fr}}
 .gender{display:flex;gap:8px}
 .gender label{flex:1;margin:0;border:1.5px solid var(--line);border-radius:10px;padding:12px;text-align:center;cursor:pointer;font-weight:600}
 .gender input{display:none}
@@ -137,6 +144,17 @@ footer{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
       </div>
     </div>
 
+    <div class="card" id="adocCard" hidden>
+      <h2><span data-i18n="adocH">Aadhaar card photos</span> <span class="req" id="adocReq">*</span><span class="hi" id="adocOpt" data-i18n="optional" hidden>(optional)</span></h2>
+      <div class="hint" data-i18n="adocHint">Take a clear photo of the front and the back of your Aadhaar card. All 12 digits, name and photo must be readable.</div>
+      <div class="adocs">
+        <div data-f="aadhaarFront"><div class="adoc" data-side="front"><div class="box">🪪</div><b data-i18n="adocFront">Front side</b><span class="st" data-i18n="adocTap">Tap to add</span></div><div class="err"></div></div>
+        <div data-f="aadhaarBack"><div class="adoc" data-side="back"><div class="box">🔄</div><b data-i18n="adocBack">Back side</b><span class="st" data-i18n="adocTap">Tap to add</span></div><div class="err"></div></div>
+      </div>
+      <input type="file" id="adocFile" accept="image/*" hidden>
+      <div class="privacy" data-i18n="adocPriv">🔒 Only the organiser can see these photos. They are stored privately and used only to check your identity.</div>
+    </div>
+
     <div class="card">
       <h2 data-i18n="addressH">Address</h2>
       <div data-f="address"><label><span data-i18n="address">Full address</span> <span class="req">*</span></label><textarea name="address" maxlength="250" autocomplete="street-address"></textarea><div class="err"></div></div>
@@ -177,7 +195,8 @@ en:{loading:'Loading…',loadFail:'Could not load the form. Check your internet 
  photoNote:'<b>📌 This photo will be printed on your ID card exactly as you upload it.</b><ul><li>Recent <b>passport-size</b> photo – only your face and shoulders</li><li>Face the camera, eyes open, <b>no sunglasses, cap or mask</b></li><li><b>Plain light background</b>, good light, not blurry</li><li>Only you in the photo – no group photos, filtered selfies or screenshots</li></ul><div class="hint">After choosing, you can crop, zoom, rotate and brighten it.</div>',
  personal:'Personal details',name:'Full name',father:"Father's name",mobile:'Mobile number',mobilePh:'10 digits',dob:'Date of birth',aadhaar:'Aadhaar number',aadhaarEdit:'Aadhaar number – only if it was wrong',aadKeep:'Leave blank to keep XXXX XXXX ',
  gender:'Gender',male:'Male',female:'Female',other:'Other',blood:'Blood group',optional:'(optional)',email:'Email',addressH:'Address',address:'Full address',ps:'Police station (thana)',
- consent:'I confirm these details are correct. I agree that <b>{org}</b> may use my details, Aadhaar number and photo only to issue my ID card and verify me for exam duty.',
+ adocH:'Aadhaar card photos',adocHint:'Take a clear photo of the front and the back of your Aadhaar card. All 12 digits, name and photo must be readable.',adocFront:'Front side',adocBack:'Back side',adocTap:'Tap to add',adocAdded:'Added ✓ (tap to change)',adocHave:'Already uploaded ✓ (tap to replace)',adocPriv:'🔒 Only the organiser can see these photos. They are stored privately and used only to check your identity.',e_adocF:'Add a photo of the front of your Aadhaar card',e_adocB:'Add a photo of the back of your Aadhaar card',adocCrop:{title:'Fit the Aadhaar card in the frame',hint:'Drag to move · zoom so the whole card fills the box · rotate if needed',rl:'⟲ Rotate',rr:'⟳ Rotate',reset:'Reset',zoom:'Zoom',bright:'Brightness',contrast:'Contrast',cancel:'Cancel',ok:'✓ Use this photo'},
+ consent:'I confirm these details are correct. I agree that <b>{org}</b> may use my details, Aadhaar number, Aadhaar card photos and photo only to issue my ID card and verify me for exam duty.',
  submit:'Submit registration',save:'Save changes',submitting:'Submitting… please wait',fixFields:'Please fix the highlighted fields.',submitFail:'Could not submit. Please try again.',
  doneTitle:'Registration received',doneMsg:'Save this registration number. The organiser will review your details and contact you with your ID card.',savedTitle:'Changes saved',savedMsg:'Your corrected details have been sent to the organiser.',
  mistake:'Made a mistake?',mistakeHint:'Use this link to correct your details or see your duties later. Save it or send it to yourself.',copy:'Copy',copied:'Copied ✓',sendWa:'Send to my WhatsApp',again:'Register another person',
@@ -198,7 +217,8 @@ hi:{loading:'लोड हो रहा है…',loadFail:'फॉर्म न
  photoNote:'<b>📌 यह फोटो आपके पहचान पत्र (ID कार्ड) पर वैसे ही छपेगी जैसी आप अपलोड करेंगे।</b><ul><li>हाल ही की <b>पासपोर्ट साइज़</b> फोटो – सिर्फ़ चेहरा और कंधे</li><li>कैमरे की ओर देखें, आँखें खुली, <b>चश्मा, टोपी या मास्क नहीं</b></li><li><b>सादा हल्के रंग का पीछे का भाग</b>, अच्छी रोशनी, धुंधली नहीं</li><li>फोटो में सिर्फ़ आप – ग्रुप फोटो, फ़िल्टर वाली सेल्फ़ी या स्क्रीनशॉट नहीं</li></ul><div class="hint">चुनने के बाद आप फोटो को काट, बड़ा, घुमा और चमकीला कर सकते हैं।</div>',
  personal:'व्यक्तिगत जानकारी',name:'पूरा नाम',father:'पिता का नाम',mobile:'मोबाइल नंबर',mobilePh:'10 अंक',dob:'जन्म तिथि',aadhaar:'आधार संख्या',aadhaarEdit:'आधार संख्या – सिर्फ़ अगर गलत थी',aadKeep:'वही रखने के लिए खाली छोड़ें XXXX XXXX ',
  gender:'लिंग',male:'पुरुष',female:'महिला',other:'अन्य',blood:'ब्लड ग्रुप',optional:'(वैकल्पिक)',email:'ईमेल',addressH:'पता',address:'पूरा पता',ps:'थाना',
- consent:'मैं पुष्टि करता/करती हूँ कि यह जानकारी सही है। मैं सहमत हूँ कि <b>{org}</b> मेरी जानकारी, आधार संख्या और फोटो का उपयोग केवल मेरा पहचान पत्र बनाने और परीक्षा ड्यूटी में मेरी पहचान के लिए करेगा।',
+ adocH:'आधार कार्ड की फोटो',adocHint:'अपने आधार कार्ड के आगे और पीछे दोनों तरफ़ की साफ़ फोटो लें। 12 अंक, नाम और फोटो साफ़ पढ़ने में आने चाहिए।',adocFront:'आगे की तरफ़',adocBack:'पीछे की तरफ़',adocTap:'जोड़ने के लिए टैप करें',adocAdded:'जुड़ गई ✓ (बदलने के लिए टैप करें)',adocHave:'पहले से अपलोड ✓ (बदलने के लिए टैप करें)',adocPriv:'🔒 ये फोटो सिर्फ़ आयोजक देख सकते हैं। ये सुरक्षित रखी जाती हैं और सिर्फ़ आपकी पहचान जाँचने के लिए हैं।',e_adocF:'आधार कार्ड के आगे की फोटो लगाएँ',e_adocB:'आधार कार्ड के पीछे की फोटो लगाएँ',adocCrop:{title:'आधार कार्ड को फ्रेम में लाएँ',hint:'खींचकर सरकाएँ · ज़ूम करें ताकि पूरा कार्ड बॉक्स में आ जाए · ज़रूरत हो तो घुमाएँ',rl:'⟲ घुमाएँ',rr:'⟳ घुमाएँ',reset:'रीसेट',zoom:'ज़ूम',bright:'चमक',contrast:'कंट्रास्ट',cancel:'रद्द करें',ok:'✓ यह फोटो लें'},
+ consent:'मैं पुष्टि करता/करती हूँ कि यह जानकारी सही है। मैं सहमत हूँ कि <b>{org}</b> मेरी जानकारी, आधार संख्या, आधार कार्ड की फोटो और फोटो का उपयोग केवल मेरा पहचान पत्र बनाने और परीक्षा ड्यूटी में मेरी पहचान के लिए करेगा।',
  submit:'पंजीकरण जमा करें',save:'बदलाव सहेजें',submitting:'जमा हो रहा है… कृपया रुकें',fixFields:'कृपया लाल रंग वाले भाग ठीक करें।',submitFail:'जमा नहीं हुआ। कृपया फिर से कोशिश करें।',
  doneTitle:'पंजीकरण मिल गया',doneMsg:'यह पंजीकरण संख्या सँभाल कर रखें। आयोजक आपकी जानकारी जाँचेंगे और पहचान पत्र के लिए संपर्क करेंगे।',savedTitle:'बदलाव सहेजे गए',savedMsg:'आपकी सुधारी गई जानकारी आयोजक को भेज दी गई है।',
  mistake:'कुछ गलत भर दिया?',mistakeHint:'इस लिंक से बाद में जानकारी सुधारें या अपनी ड्यूटी देखें। इसे सँभाल कर रखें या खुद को भेजें।',copy:'कॉपी',copied:'कॉपी हो गया ✓',sendWa:'मेरे WhatsApp पर भेजें',again:'दूसरे व्यक्ति का पंजीकरण',
@@ -225,11 +245,12 @@ function applyLang(){
 }
 document.querySelector('.lang').onclick=e=>{const b=e.target.closest('[data-lang]');if(!b)return;LANG=b.dataset.lang;try{localStorage.setItem('jv-lang',LANG)}catch(_){ }applyLang();if(!$('#dutiesView').hidden&&lastDuties)renderDuties(lastDuties)};
 /* ================= state ================= */
-let photoData=null,photoOriginal=null,CFG={},editToken=null,editData=null,findMode='edit',lastDuties=null,submitted=null;
+let docData={front:null,back:null},docSide='front',photoData=null,photoOriginal=null,CFG={},editToken=null,editData=null,findMode='edit',lastDuties=null,submitted=null;
 const api=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||t('submitFail'));e.status=r.status;e.errors=j.errors;throw e}return j};
 function refreshDynamic(){
   if(editToken&&editData)fillEditBar();
   const go=$('#go');if(!go.disabled)go.textContent=editToken?t('save'):t('submit');
+  document.querySelectorAll('.adoc').forEach(el=>{const sd=el.dataset.side;const have=editData&&editData.aadhaarDocs&&editData.aadhaarDocs[sd];el.querySelector('.st').textContent=docData[sd]?t('adocAdded'):have?t('adocHave'):t('adocTap');el.classList.toggle('ok',!!(docData[sd]||have))});
   if(photoData)$('#phText').textContent=t('phAdded');else if(editData&&editData.photo)$('#phText').textContent=t('phCurrent');
   if(editToken&&editData){$('#aadLbl').textContent=t('aadhaarEdit');f.aadhaar.placeholder=t('aadKeep')+(editData.aadhaarLast4||'');$('#title').textContent=t('correctTitle')}
   if(submitted){if(submitted.edit){$('#doneTitle').textContent=t('savedTitle');$('#doneMsg').textContent=t('savedMsg')}}
@@ -245,6 +266,7 @@ async function init(){
   $('#event').textContent=c.event;$('#eventDate').textContent=c.eventDate;$('#event').hidden=!c.event;$('#eventDate').hidden=!c.eventDate;document.title=c.title+' – '+c.org;
   if(c.logo){$('#logo').src=c.logo;$('#logo').hidden=false}
   $('#foot').textContent=c.org+(c.subtitle?' · '+c.subtitle:'');
+  $('#adocCard').hidden=c.aadhaarDocs==='off';$('#adocReq').hidden=c.aadhaarDocs!=='required';$('#adocOpt').hidden=c.aadhaarDocs!=='optional';
   $('#loading').hidden=true;applyLang();
   const q=new URLSearchParams(location.search);const tok=q.get('edit');
   if(tok&&c.selfEdit){if(q.get('view')==='duties')await showDuties(tok);else await loadEdit(tok);return}
@@ -309,6 +331,7 @@ function startEdit(tok,d){
   const set=(n,v)=>{if(f[n])f[n].value=v||''};
   set('name',d.name);set('father',d.father);set('mobile',d.mobile);set('dob',d.dob);set('blood',d.blood);set('email',d.email);set('address',d.address);set('policeStation',d.policeStation);
   f.querySelectorAll('[name=gender]').forEach(x=>x.checked=x.value===d.gender);f.aadhaar.value='';$('#aadReq').hidden=true;
+  if(d.aadhaarDocs&&d.aadhaarDocs.front&&d.aadhaarDocs.back)$('#adocReq').hidden=true;
   if(d.photo){$('#phBox').style.backgroundImage=`url(${d.photo})`;$('#phBox').textContent='';photoOriginal=d.photo;$('#phAdjust').hidden=false}
   const go=$('#go');
   if(d.locked){go.disabled=true;f.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=true)}
@@ -347,6 +370,14 @@ async function cropFrom(src){
     $('#phBox').style.backgroundImage=`url(${photoData})`;$('#phBox').textContent='';$('#phText').textContent=t('phAdded');$('#phAdjust').hidden=false;setErr('photo','');
   }catch(err){setErr('photo','e_read')}
 }
+/* ================= Aadhaar card photos ================= */
+document.querySelectorAll('.adoc').forEach(el=>el.onclick=()=>{if($('#adocFile').disabled)return;docSide=el.dataset.side;$('#adocFile').click()});
+$('#adocFile').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;const k=docSide==='front'?'aadhaarFront':'aadhaarBack';
+  if(!/^image\//.test(fl.type)){setErr(k,'e_img');return}if(fl.size>15*1024*1024){setErr(k,'e_big');return}
+  const src=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(fl)}).catch(()=>null);if(!src){setErr(k,'e_read');return}
+  try{const L=t('adocCrop');const out=await openCropper(src,{outW:1200,outH:757,noOval:true,title:L.title,labels:L});if(!out)return;
+    docData[docSide]=out;const el=document.querySelector(`.adoc[data-side="${docSide}"]`);const bx=el.querySelector('.box');bx.style.backgroundImage=`url(${out})`;bx.textContent='';setErr(k,'');refreshDynamic()}
+  catch(err){setErr(k,'e_read')}};
 /* ================= form ================= */
 const f=$('#f');
 f.aadhaar.addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,12);e.target.value=d.replace(/(\d{4})(?=\d)/g,'$1 ')});
@@ -361,9 +392,11 @@ const validAadhaar=a=>{if(!/^[2-9]\d{11}$/.test(a))return false;let c=0;a.split(
 function safeText(v,max=300){return String(v??'').normalize('NFKC').replace(/<[^>]*>/g,' ').replace(/[\u0000-\u001f\u007f​‎‏⁠﻿]/g,' ').replace(/javascript\s*:/gi,'').replace(/[^\p{L}\p{M}\p{N}\s.,\-\/()#&'@:;+_‌‍]/gu,'').replace(/\s+/g,' ').trim().slice(0,max)}
 function collect(){const g=n=>safeText(f[n]?.value||'');const G=n=>g(n).toUpperCase();return{name:G('name'),father:G('father'),mobile:g('mobile').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,''),dob:g('dob'),
   aadhaar:g('aadhaar').replace(/\D/g,''),gender:(f.querySelector('[name=gender]:checked')||{}).value||'',blood:g('blood'),email:g('email').toLowerCase(),address:G('address'),
-  policeStation:G('policeStation'),consent:f.consent.checked,website:g('website'),photo:photoData}}
+  policeStation:G('policeStation'),consent:f.consent.checked,website:g('website'),photo:photoData,
+  ...(CFG.aadhaarDocs!=='off'?{aadhaarFront:docData.front||undefined,aadhaarBack:docData.back||undefined}:{})}}
 function check(d){const e={};
   if(!photoData&&!editToken)e.photo='e_photo';
+  if(CFG.aadhaarDocs==='required'){const hv=(editData&&editData.aadhaarDocs)||{};if(!docData.front&&!hv.front)e.aadhaarFront='e_adocF';if(!docData.back&&!hv.back)e.aadhaarBack='e_adocB'}
   if(d.name.length<2)e.name='e_name';if(d.father.length<2)e.father='e_father';
   if(!/^[6-9]\d{9}$/.test(d.mobile))e.mobile='e_mobile';
   if(!d.dob)e.dob='e_dob';
@@ -371,7 +404,7 @@ function check(d){const e={};
   if(!d.gender)e.gender='e_gender';if(d.address.length<5)e.address='e_address';if(d.policeStation.length<2)e.policeStation='e_ps';
   if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email))e.email='e_email';
   if(!d.consent)e.consent='e_consent';return e}
-const SERVER_ERR={photo:'e_photo',name:'e_name',father:'e_father',mobile:'e_mobile',gender:'e_gender',address:'e_address',policeStation:'e_ps',email:'e_email',consent:'e_consent'};
+const SERVER_ERR={aadhaarFront:'e_adocF',aadhaarBack:'e_adocB',photo:'e_photo',name:'e_name',father:'e_father',mobile:'e_mobile',gender:'e_gender',address:'e_address',policeStation:'e_ps',email:'e_email',consent:'e_consent'};
 f.onsubmit=async ev=>{ev.preventDefault();$('#banner').className='banner';
   const d=collect();const e=check(d);Object.keys(e).forEach(k=>setErr(k,e[k]));
   if(Object.keys(e).length){$('#banner').className='banner e';$('#banner').textContent=t('fixFields');document.querySelector('.bad')?.scrollIntoView({behavior:'smooth',block:'center'});return}

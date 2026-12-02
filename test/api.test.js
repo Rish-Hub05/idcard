@@ -14,13 +14,14 @@ async function call(path, { method = 'GET', body, query = {}, headers = {}, ip =
   await h(req, res);
   const sc = hdr['set-cookie'];
   if (sc) { const v = sc.split(';')[0]; if (v.startsWith('jv_admin=')) cookie = v.endsWith('=') ? '' : v; if (v.startsWith('jv_chk=')) chk = v.endsWith('=') ? '' : v; }
+  if (/^image\//.test(hdr['content-type'] || '')) return { status, raw: out, hdr };
   return { status, data: out ? JSON.parse(out) : null, hdr };
 }
 const vD=[[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
 const vP=[[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];const vInv=[0,4,3,2,1,5,6,7,8,9];
 const aad=(b)=>{let c=0;b.split('').reverse().forEach((d,i)=>{c=vD[c][vP[(i+1)%8][+d]]});return b+vInv[c]};
 const PHOTO = 'data:image/jpeg;base64,' + Buffer.from('fakejpeg').toString('base64');
-const person = (o = {}) => ({ name: 'Test One', father: 'Dad', mobile: '9876543210', dob: '1995-01-01', aadhaar: aad('29876543210'), gender: 'Male', address: '12 Some Road', policeStation: 'Kotegate', consent: true, photo: PHOTO, ...o });
+const person = (o = {}) => ({ name: 'Test One', father: 'Dad', mobile: '9876543210', dob: '1995-01-01', aadhaar: aad('29876543210'), gender: 'Male', address: '12 Some Road', policeStation: 'Kotegate', consent: true, photo: PHOTO, aadhaarFront: PHOTO, aadhaarBack: PHOTO, ...o });
 let pass = 0; const t = async (name, fn) => { await fn(); pass++; console.log('✓', name); };
 
 // ---- legacy data (old single-exam version) to test migration
@@ -68,6 +69,29 @@ await t('team membership (inTeam) is saved per exam only', async () => {
     r = await call('admin/record.js', { method: 'PUT', query: { rid: other.rid, exam: examId() }, body: { ...other, inTeam: 'yes' } });
     a = await mockDb.collection('assign').findOne({ _id: examId() + ':' + other.rid }); assert.equal(a.inTeam, false);
   }
+});
+await t('Aadhaar photos: required by default, admin-only, never sent as a link', async () => {
+  const r = await call('register.js', { method: 'POST', body: person({ aadhaar: aad('51234567890'), aadhaarBack: undefined }), ip: '4.4.4.4' });
+  assert.equal(r.status, 400); assert.ok(r.data.errors.aadhaarBack);
+  const bad = await call('register.js', { method: 'POST', body: person({ aadhaar: aad('51234567890'), aadhaarFront: 'data:text/html;base64,PHNjcmlwdD4=' }), ip: '4.4.4.5' });
+  assert.equal(bad.status, 400); assert.ok(bad.data.errors.aadhaarFront);
+  const p = (await mockDb.collection('people').find({}).toArray()).find((x) => x.id === reg.data.id);
+  assert.ok(p.aadhaarFrontId && p.aadhaarBackId);
+  const d = await call('admin/data.js', { query: { exam: examId() } }); const v = d.data.recs.find((x) => x.rid === p.rid);
+  assert.deepEqual(v.aadhaarDocs, { front: true, back: true }); assert.ok(!JSON.stringify(d.data).includes(p.aadhaarFrontId));
+  const img = await call('admin/docs.js', { query: { rid: p.rid, side: 'front' } });
+  assert.equal(img.status, 200); assert.equal(img.hdr['content-type'], 'image/jpeg'); assert.match(img.hdr['cache-control'], /no-store/); assert.equal(Buffer.from(img.raw).toString(), 'fakejpeg');
+  const saved = cookie; cookie = '';
+  assert.equal((await call('admin/docs.js', { query: { rid: p.rid, side: 'front' } })).status, 401);
+  cookie = saved;
+  const del = await call('admin/docs.js', { method: 'DELETE', query: { rid: p.rid, side: 'back' } }); assert.equal(del.status, 200);
+  const p2 = await mockDb.collection('people').findOne({ rid: p.rid }); assert.ok(p2.aadhaarFrontId); assert.ok(!p2.aadhaarBackId);
+  const up = await call('admin/docs.js', { method: 'PUT', query: { rid: p.rid, side: 'back' }, body: { image: PHOTO } }); assert.equal(up.status, 200);
+  await call('admin/meta.js', { method: 'PUT', query: { key: 'settings', exam: examId() }, body: { value: { regAadhaarDocs: 'off' } } });
+  const c = await call('config.js'); assert.equal(c.data.aadhaarDocs, 'off');
+  const r2 = await call('register.js', { method: 'POST', body: person({ aadhaar: aad('71234567891'), aadhaarFront: undefined, aadhaarBack: undefined, mobile: '9111111111' }), ip: '4.4.4.6' });
+  assert.equal(r2.status, 200);
+  await call('admin/meta.js', { method: 'PUT', query: { key: 'settings', exam: examId() }, body: { value: { regAadhaarDocs: 'required' } } });
 });
 await t('new exam is separate; design copied', async () => {
   await call('admin/meta.js', { method: 'PUT', query: { key: 'settings', exam: examId() }, body: { value: { org: 'JV', cardW: 60, regOpen: true } } });

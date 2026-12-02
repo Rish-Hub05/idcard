@@ -13,7 +13,7 @@ export const PERSON_TEXT = {
 };
 export const ASSIGN_KEYS = ['centre', 'duties', 'issuedAt', 'sentAt', 'inTeam'];
 // settings keys that belong to the public registration form (stored globally, not per exam)
-export const REG_KEYS = ['regOrg', 'regSubtitle', 'regOpen', 'regTitle', 'regNote', 'regShowEvent', 'regEvent', 'regEventDate', 'regClosedNote', 'selfEdit', 'idPrefix', 'org', 'subtitle', 'color', 'accent', 'logo'];
+export const REG_KEYS = ['regOrg', 'regSubtitle', 'regAadhaarDocs', 'regOpen', 'regTitle', 'regNote', 'regShowEvent', 'regEvent', 'regEventDate', 'regClosedNote', 'selfEdit', 'idPrefix', 'org', 'subtitle', 'color', 'accent', 'logo'];
 export const SELF_FIELDS = ['name', 'father', 'mobile', 'gender', 'dob', 'age', 'address', 'policeStation', 'blood', 'email', 'aadhaarEnc', 'aadhaarHash', 'aadhaarLast4', 'photo', 'photoPublicId', 'photoType'];
 
 export const newId = (p) => p + crypto.randomBytes(6).toString('hex');
@@ -65,12 +65,13 @@ export async function resolveExam(examId) {
 
 /** Everything the dashboard shows for one person in one exam. Admin only. */
 export function adminView(p, a, examId) {
-  const { _id, aadhaarEnc, aadhaarHash, photoPublicId, photoType, ...rest } = p;
+  const { _id, aadhaarEnc, aadhaarHash, photoPublicId, photoType, aadhaarFrontId, aadhaarBackId, ...rest } = p;
   const ver = p.tokenVer || 0;
   return {
     ...rest,
     aadhaar: readAadhaar(p),
     photo: personPhotoUrl(p),
+    aadhaarDocs: { front: !!aadhaarFrontId, back: !!aadhaarBackId },
     centre: a?.centre || '',
     duties: a?.duties || [],
     issuedAt: a?.issuedAt || null,

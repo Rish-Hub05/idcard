@@ -293,7 +293,7 @@ export function checkPhotoDataUrl(d, maxBytes = 4 * 1024 * 1024) {
   return null;
 }
 const mockStore = new Map();
-export async function uploadImage(dataUrl, sub, { face = false } = {}) {
+export async function uploadImage(dataUrl, sub, { face = false, doc = false } = {}) {
   if (process.env.CLOUDINARY_MOCK) { const id = 'mock/' + sub + '/' + crypto.randomBytes(6).toString('hex'); mockStore.set(id, dataUrl); return { publicId: id, type: 'authenticated' }; }
   cloudInit();
   const r = await cloudinary.uploader.upload(dataUrl, {
@@ -301,7 +301,7 @@ export async function uploadImage(dataUrl, sub, { face = false } = {}) {
     resource_type: 'image',
     type: 'authenticated',
     format: 'jpg',
-    transformation: face ? [{ width: 720, height: 900, crop: 'fill', gravity: 'face', quality: 'auto:good' }] : [{ quality: 'auto:good' }],
+    transformation: face ? [{ width: 720, height: 900, crop: 'fill', gravity: 'face', quality: 'auto:good' }] : doc ? [{ width: 1600, height: 1600, crop: 'limit', quality: 'auto:good' }] : [{ quality: 'auto:good' }],
   });
   return { publicId: r.public_id, type: 'authenticated' };
 }
@@ -320,3 +320,25 @@ export async function deleteImage(publicId, type) {
   catch (e) { console.error('cloudinary destroy', e?.message); }
 }
 export const personPhotoUrl = (p) => imageUrl(p.photoPublicId, p.photoType, p.photo);
+/** Read a private image's bytes on the server (Aadhaar photos never leave as a URL). */
+export async function imageBytes(publicId) {
+  if (!publicId) return null;
+  if (process.env.CLOUDINARY_MOCK) { const d = mockStore.get(publicId); return d ? Buffer.from(d.split(',')[1], 'base64') : null; }
+  const url = imageUrl(publicId, 'authenticated');
+  const r = await fetch(url);
+  if (!r.ok) return null;
+  return Buffer.from(await r.arrayBuffer());
+}
+export const AADHAAR_DOC_MODES = ['required', 'optional', 'off'];
+export const aadhaarDocMode = (s) => (AADHAAR_DOC_MODES.includes(s?.regAadhaarDocs) ? s.regAadhaarDocs : 'required');
+/** Check the Aadhaar front/back photos sent with a form. Returns {errors}. */
+export function checkAadhaarDocs(b, mode, { have = {} } = {}) {
+  const errors = {};
+  if (mode === 'off') return errors;
+  for (const side of ['Front', 'Back']) {
+    const v = b['aadhaar' + side];
+    if (v) { const e = checkPhotoDataUrl(v, 3 * 1024 * 1024); if (e) errors['aadhaar' + side] = e.replace('Photo', 'Aadhaar photo'); }
+    else if (mode === 'required' && !have[side.toLowerCase()]) errors['aadhaar' + side] = 'Please add a photo of the ' + side.toLowerCase() + ' of your Aadhaar card';
+  }
+  return errors;
+}

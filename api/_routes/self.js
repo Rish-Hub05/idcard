@@ -6,14 +6,14 @@
 import { people, assigns, exams, getMeta } from '../_lib/db.js';
 import { listExams, examBundle, dutyText } from '../_lib/model.js';
 import { ensureKeyMatches, ok, fail, onlyMethods, body, clean, digits, validatePerson, uploadImage, deleteImage, rateLimited, makeToken, readToken, tokenValidFor,
-  setAadhaar, aadhaarHash, personPhotoUrl, audit, sameOrigin } from '../_lib/util.js';
+  setAadhaar, aadhaarHash, personPhotoUrl, audit, sameOrigin, aadhaarDocMode, checkAadhaarDocs } from '../_lib/util.js';
 
 const STATUS_TEXT = { new: 'Waiting for review', edited: 'Waiting for review (corrected)', reviewed: 'Approved', rejected: 'Needs correction' };
 async function pub(p) {
   const printed = (await (await assigns()).find({ rid: p.rid }).toArray()).some((a) => a.issuedAt);
   return {
     id: p.id, name: p.name, father: p.father, mobile: p.mobile, dob: p.dob, gender: p.gender, blood: p.blood || '', email: p.email || '',
-    address: p.address, policeStation: p.policeStation, photo: personPhotoUrl(p), aadhaarLast4: p.aadhaarLast4 || '',
+    address: p.address, policeStation: p.policeStation, photo: personPhotoUrl(p), aadhaarLast4: p.aadhaarLast4 || '', aadhaarDocs: { front: !!p.aadhaarFrontId, back: !!p.aadhaarBackId },
     status: p.status || 'new', statusText: printed ? 'ID card printed' : (STATUS_TEXT[p.status] || 'Waiting for review'),
     rejectReason: p.status === 'rejected' ? (p.rejectReason || '') : '', locked: printed || p.source !== 'self', canEdit: p.source === 'self',
   };
@@ -88,6 +88,16 @@ export default async function handler(req, res) {
         setAadhaar(set, r.aadhaar);
       }
       if (p.status !== 'new') set.status = 'edited';
+      const docMode = aadhaarDocMode(settings);
+      if (docMode !== 'off') {
+        const de = checkAadhaarDocs(b, docMode, { have: { front: !!p.aadhaarFrontId, back: !!p.aadhaarBackId } });
+        if (Object.keys(de).length) return fail(res, 400, 'Please fix the highlighted fields', { errors: de });
+        for (const side of ['Front', 'Back']) if (b['aadhaar' + side]) {
+          const up = await uploadImage(b['aadhaar' + side], 'aadhaar', { doc: true });
+          await deleteImage(p['aadhaar' + side + 'Id'], 'authenticated');
+          set['aadhaar' + side + 'Id'] = up.publicId;
+        }
+      }
       if (b.photo) {
         const up = await uploadImage(b.photo, 'registrations', { face: true });
         await deleteImage(p.photoPublicId, p.photoType);

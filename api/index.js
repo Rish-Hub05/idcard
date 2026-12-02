@@ -14,6 +14,7 @@ const ROUTES = {
   'admin/exams': () => import('./_routes/admin/exams.js'),
   'admin/cardimg': () => import('./_routes/admin/cardimg.js'),
   'admin/audit': () => import('./_routes/admin/audit.js'),
+  'admin/docs': () => import('./_routes/admin/docs.js'),
   'admin/viewer': () => import('./_routes/admin/viewer.js'),
 };
 

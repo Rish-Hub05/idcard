@@ -21,6 +21,7 @@ export default async function handler(req, res) {
         await aCol.deleteMany({ rid });
         await col.deleteOne({ rid });
         await deleteImage(existing.photoPublicId, existing.photoType);
+        await deleteImage(existing.aadhaarFrontId, 'authenticated'); await deleteImage(existing.aadhaarBackId, 'authenticated');
         await audit(req, 'delete-person', { rid, id: existing.id });
       }
       return ok(res);

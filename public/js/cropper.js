@@ -50,7 +50,7 @@
       function render(){clamp();const x=cI.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#1b1e24';x.fillRect(0,0,W,H);drawImg(x,1,fx+fw/2,fy+fh/2);
         cI.style.filter=`brightness(${1+br/160}) contrast(${1+ct/120})`;
         const o=cO.getContext('2d');o.setTransform(dpr,0,0,dpr,0,0);o.clearRect(0,0,W,H);o.fillStyle='rgba(0,0,0,.55)';o.beginPath();o.rect(0,0,W,H);o.rect(fx+fw,fy,-fw,fh);o.fill('evenodd');
-        o.strokeStyle='#fff';o.lineWidth=2;o.strokeRect(fx,fy,fw,fh);o.setLineDash([6,5]);o.strokeStyle='rgba(255,255,255,.8)';o.beginPath();o.ellipse(fx+fw/2,fy+fh*0.42,fw*0.3,fh*0.3,0,0,Math.PI*2);o.stroke();o.setLineDash([]);
+        o.strokeStyle='#fff';o.lineWidth=2;o.strokeRect(fx,fy,fw,fh);if(!opt.noOval){o.setLineDash([6,5]);o.strokeStyle='rgba(255,255,255,.8)';o.beginPath();o.ellipse(fx+fw/2,fy+fh*0.42,fw*0.3,fh*0.3,0,0,Math.PI*2);o.stroke();o.setLineDash([]);}
         o.strokeStyle='rgba(255,255,255,.25)';o.lineWidth=1;for(let i=1;i<3;i++){o.beginPath();o.moveTo(fx+fw*i/3,fy);o.lineTo(fx+fw*i/3,fy+fh);o.moveTo(fx,fy+fh*i/3);o.lineTo(fx+fw,fy+fh*i/3);o.stroke()}}
       // pointer: drag + pinch
       const pts=new Map();let pinch=null;

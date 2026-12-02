@@ -1,6 +1,6 @@
 // Public: what the registration form needs (no personal data).
 import { getMeta } from '../_lib/db.js';
-import { ok, fail, onlyMethods } from '../_lib/util.js';
+import { ok, fail, onlyMethods, aadhaarDocMode } from '../_lib/util.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['GET'])) return;
@@ -9,6 +9,7 @@ export default async function handler(req, res) {
     ok(res, {
       open: s.regOpen !== false,
       selfEdit: s.selfEdit !== false,
+      aadhaarDocs: aadhaarDocMode(s),
       // the form has its own header (regOrg/regSubtitle); the card's organisation name is used only if that is empty
       org: s.regOrg || s.org || 'J.V. ENTERPRISES',
       subtitle: s.regOrg ? (s.regSubtitle || '') : (s.subtitle || ''),
