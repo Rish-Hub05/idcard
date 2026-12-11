@@ -177,6 +177,12 @@ export const makeViewerCookie = (ver, hours = 12) => cookie(VIEW_COOKIE, makeSig
 export const clearViewerCookie = () => cookie(VIEW_COOKIE, '', 0);
 export const viewerSession = (req) => readSigned(readCookie(req, VIEW_COOKIE));
 
+/* ---------- team leader session ---------- */
+const TL_COOKIE = 'jv_tl';
+export const makeLeaderCookie = (lid, ver, hours = 12) => cookie(TL_COOKIE, makeSigned({ l: lid, ver, exp: Date.now() + hours * 36e5 }), hours * 3600);
+export const clearLeaderCookie = () => cookie(TL_COOKIE, '', 0);
+export const leaderSession = (req) => readSigned(readCookie(req, TL_COOKIE));
+
 /* ---------- check-in staff session (per exam, PIN based) ---------- */
 const CHK_COOKIE = 'jv_chk';
 export const makeCheckerCookie = (examId, hours = 18) => cookie(CHK_COOKIE, makeSigned({ e: examId, exp: Date.now() + hours * 36e5 }), hours * 3600, 'Lax');

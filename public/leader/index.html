@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Team leader</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--c:#7a1f1f;--ink:#14171c;--mute:#667085;--line:#e4e7ec;--bg:#f4f5f7;--panel:#fff;--ok:#12805c;--warn:#b54708;--bad:#c0312b}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+header{background:var(--c);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header .t b{display:block;font-size:16px}header .t span{font-size:12px;opacity:.85}
+header .sp{flex:1}header select{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;border:0;max-width:200px}
+header button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:8px;padding:7px 10px;font:inherit;font-size:13px;cursor:pointer}
+main{max-width:900px;margin:0 auto;padding:14px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:8px 13px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:var(--mute)}
+.tabs button.on{background:var(--c);border-color:var(--c);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+.tiles div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.tiles b{display:block;font-size:22px}.tiles span{color:var(--mute);font-size:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:16px}
+.btn{border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:8px 12px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.pri{background:var(--c);border-color:var(--c);color:#fff}.btn.ok{border-color:var(--ok);color:var(--ok)}.btn.bad{border-color:var(--bad);color:var(--bad)}
+.btn.wa{background:#25d366;border-color:#25d366;color:#fff}.btn.sm{padding:5px 9px;font-size:13px}.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,textarea{font:inherit;padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);width:100%}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 5px}
+.muted{color:var(--mute)}.small{font-size:12.5px}.code{color:var(--c);font-weight:800}
+.help{background:#eef4ff;border:1px solid #cfdcf7;color:#1e3a6e;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+.pill{display:inline-block;border-radius:20px;padding:2px 8px;font-size:11px;font-weight:700;vertical-align:middle}
+.p-ok{background:#e3f4ec;color:var(--ok)}.p-w{background:#fdf0e3;color:var(--warn)}.p-b{background:#fdecea;color:var(--bad)}.p-n{background:#e8effd;color:#2453c2}.p-m{background:#eef0f3;color:var(--mute)}
+.person{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.person:last-child{border-bottom:0}
+.person img,.person .noph{width:44px;height:55px;border-radius:6px;object-fit:cover;background:#eef0f3;flex:none}
+.person .i{flex:1;min-width:0}.person .i b{font-size:15px}.person .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.person select{width:auto;max-width:100%;padding:6px 8px;font-size:14px}
+.bar{height:8px;border-radius:5px;background:#eef0f3;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--ok)}
+.linkbox{display:flex;gap:6px}.linkbox input{font-size:13px}
+.boxc{max-width:420px;margin:40px auto}.err{color:var(--bad);font-size:14px;margin-top:8px;min-height:18px}
+.modal{position:fixed;inset:0;background:rgba(10,12,16,.6);display:flex;align-items:center;justify-content:center;padding:14px;z-index:50}
+.modal>div{background:#fff;border-radius:14px;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:16px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d2430;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;max-width:90vw}
+.shift{font-weight:700;font-size:13px;color:var(--c);margin-top:8px}
+#print{display:none}
+@media print{body>*:not(#print){display:none!important}#print{display:block;font-size:12px}#print table{width:100%;border-collapse:collapse;margin-bottom:14px}#print td,#print th{border:1px solid #999;padding:4px 6px;text-align:left}#print h2{font-size:15px;margin:10px 0 4px}}
+</style>
+</head>
+<body>
+<header id="hdr" hidden>
+  <div class="t"><b id="hOrg"></b><span id="hMe"></span></div><span class="sp"></span>
+  <select id="exSel" aria-label="Exam"></select>
+  <button id="btnRefresh" title="Reload">⟳</button><button id="btnOut">Log out</button>
+</header>
+
+<div class="boxc card" id="vLogin" hidden>
+  <h2 style="margin-top:0">Team leader login</h2>
+  <form id="fLogin"><label>Mobile number</label><input name="mobile" inputmode="numeric" autocomplete="username" maxlength="14">
+  <label>Password</label><input name="password" type="password" autocomplete="current-password" maxlength="100">
+  <button class="btn pri" style="width:100%;margin-top:14px">Log in</button><div class="err" id="loginErr"></div></form>
+  <p class="small muted">Forgot your password? Ask the admin to send you a new invite link.</p>
+</div>
+<div class="boxc card" id="vSetup" hidden>
+  <h2 style="margin-top:0">Welcome! Set your password</h2>
+  <p class="small muted">You were added as a team leader. Choose a password (at least 8 characters). You will log in with your mobile number and this password.</p>
+  <form id="fSetup"><label>New password</label><input name="p1" type="password" autocomplete="new-password" maxlength="100">
+  <label>Type it again</label><input name="p2" type="password" autocomplete="new-password" maxlength="100">
+  <button class="btn pri" style="width:100%;margin-top:14px">Save password &amp; continue</button><div class="err" id="setupErr"></div></form>
+</div>
+
+<main id="app" hidden>
+  <nav class="tabs" id="tabs">
+    <button data-t="home" class="on">🏠 Home</button><button data-t="people">👥 My people</button><button data-t="assign">🏫 Assign</button><button data-t="msg">💬 Messages</button><button data-t="att">✅ Attendance</button>
+  </nav>
+
+  <section data-v="home">
+    <div class="tiles" id="tiles"></div>
+    <div class="card"><h3>🔗 Your registration link</h3>
+      <div class="small muted" style="margin-bottom:8px">Share this with videographers. Everyone who registers through it is added to <b>your</b> list.</div>
+      <div class="linkbox"><input id="regUrl" readonly><button class="btn" id="copyReg">Copy</button></div>
+      <div class="row" style="margin-top:8px"><a class="btn wa" id="waReg" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn" id="showQr">Show QR code</button></div>
+      <div id="qrBox" hidden style="text-align:center;margin-top:10px"></div>
+    </div>
+    <div class="card"><h3>🏫 Your centres</h3><div id="cenList"></div>
+      <div class="row" style="margin-top:10px"><button class="btn pri" id="btnAuto">⚡ Auto-assign my centres</button><button class="btn" id="btnPrint">🖨 Print duty sheet</button></div></div>
+  </section>
+
+  <section data-v="people" hidden>
+    <div class="help">Step 1: check new people (<b>Approve</b> / <b>Reject</b>). Step 2: press <b>＋ Add to team</b> for everyone working this exam. Then go to <b>Assign</b>.</div>
+    <div class="row" style="margin-bottom:10px"><input id="pq" type="search" placeholder="Search name, mobile, ID…" style="flex:1;min-width:160px"><select id="pf" style="width:auto"><option value="all">All</option><option value="new">New – to review</option><option value="team">In team</option><option value="notteam">Not in team</option><option value="rejected">Rejected</option></select></div>
+    <div class="card" id="pList"></div>
+  </section>
+
+  <section data-v="assign" hidden>
+    <div class="help">Choose the date &amp; shift, then pick a centre for each team member. It saves at once. Only people in your team are listed.</div>
+    <div class="row" style="margin-bottom:10px" id="aSesRow"><select id="aSes" style="width:auto;flex:1"></select></div>
+    <div class="card" id="aNeed"></div>
+    <div class="card" id="aList"></div>
+  </section>
+
+  <section data-v="msg" hidden>
+    <div class="help">Press the green button to open WhatsApp with the duty message ready. It is marked as sent.</div>
+    <div class="row" style="margin-bottom:10px"><select id="mSes" style="width:auto;flex:1"></select><select id="mShow" style="width:auto"><option value="unsent">Not sent yet</option><option value="all">Everyone</option></select></div>
+    <div class="card" id="mList"></div>
+  </section>
+
+  <section data-v="att" hidden>
+    <div class="help">On exam day: pick the shift and tap <b>Present</b> when each person arrives.</div>
+    <div class="row" style="margin-bottom:10px"><select id="tSes" style="width:auto;flex:1"></select></div>
+    <div id="tList"></div>
+  </section>
+</main>
+<div id="print"></div>
+<script src="/js/qr.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D=null,examId='',tab='home';
+function toast(m,ms=2600){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),ms)}
+async function api(body){const r=await fetch('/api/leader',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-JV':'1'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(r.status===401&&body.action!=='login'&&body.action!=='setup'){showLogin();throw new Error(j.error||'Please log in')}if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
+function modal(html,btns){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div>${html}<div class="row" style="margin-top:14px;justify-content:flex-end"></div></div>`;const row=m.querySelector('.row');
+  btns.forEach(([t,fn,cls])=>{const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=t;b.onclick=async()=>{if(fn&&await fn(m)===false)return;m.remove()};row.appendChild(b)});document.body.appendChild(m);return m}
+/* ---------- helpers ---------- */
+const fmtDate=d=>{if(!d)return'';const [y,m,dd]=d.split('-');return `${dd}/${m}/${y}`};
+const fmtTime=t=>{if(!t)return'';let [h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return `${h}:${String(m).padStart(2,'0')} ${ap}`};
+const sesOf=sid=>(D.sessions||[]).find(s=>s.sid===sid);
+const sesLabel=se=>se?[fmtDate(se.date),se.name,se.start?fmtTime(se.start)+(se.end?'–'+fmtTime(se.end):''):''].filter(Boolean).join(' · '):'';
+const hasSes=()=>D.sessions.length>0;
+const cenOf=code=>D.centres.find(c=>c.code===code);
+const myCodes=()=>new Set(D.centres.map(c=>c.code));
+const own=()=>D.people.filter(p=>p.own);
+const needOf=c=>parseInt(c.need)||D.defaultNeed||2;
+const isNew=p=>p.status==='new'||p.status==='edited';
+const statusPill=p=>p.status==='rejected'?`<span class="pill p-b" title="${esc(p.rejectReason)}">Rejected</span>`:isNew(p)?'<span class="pill p-n">NEW</span>':'<span class="pill p-ok">Approved</span>';
+const photo=p=>p.photo?`<img src="${esc(p.photo)}" alt="" loading="lazy">`:'<div class="noph"></div>';
+const sidList=()=>hasSes()?D.sessions.map(s=>s.sid):[''];
+function sesOptions(sel,withAll){return (withAll?'<option value="">All dates &amp; shifts</option>':'')+D.sessions.map(s=>`<option value="${esc(s.sid)}" ${s.sid===sel?'selected':''}>${esc(sesLabel(s))}</option>`).join('')}
+/* ---------- login / setup ---------- */
+function showLogin(){['#app','#hdr','#vSetup'].forEach(s=>$(s).hidden=true);$('#vLogin').hidden=false}
+$('#fLogin').onsubmit=async e=>{e.preventDefault();const f=e.target;$('#loginErr').textContent='';
+  try{await api({action:'login',mobile:f.mobile.value,password:f.password.value});f.password.value='';await load()}catch(err){$('#loginErr').textContent=err.message}};
+$('#fSetup').onsubmit=async e=>{e.preventDefault();const f=e.target;$('#setupErr').textContent='';
+  if(f.p1.value.length<8){$('#setupErr').textContent='Use at least 8 characters';return}if(f.p1.value!==f.p2.value){$('#setupErr').textContent='The two passwords do not match';return}
+  try{const j=await api({action:'setup',token:new URLSearchParams(location.search).get('invite'),password:f.p1.value});history.replaceState(null,'','/leader');toast('Password saved. Log in next time with mobile '+j.mobile,5000);await load()}catch(err){$('#setupErr').textContent=err.message}};
+$('#btnOut').onclick=async()=>{try{await api({action:'logout'})}catch(e){}D=null;showLogin()};
+$('#btnRefresh').onclick=()=>load().then(()=>toast('Updated'));
+$('#exSel').onchange=e=>{examId=e.target.value;load()};
+/* ---------- data ---------- */
+async function load(){
+  try{D=await api({action:'data',exam:examId})}catch(err){if($('#vLogin').hidden)toast(err.message);return}
+  examId=D.examId;['#vLogin','#vSetup'].forEach(s=>$(s).hidden=true);$('#app').hidden=false;$('#hdr').hidden=false;
+  $('#hOrg').textContent=D.org||'Team leader';$('#hMe').textContent='Team leader: '+D.me.name;document.title='Team leader – '+D.me.name;
+  $('#exSel').innerHTML=D.exams.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');$('#exSel').value=examId;$('#exSel').hidden=D.exams.length<2;
+  ['#aSes','#mSes','#tSes'].forEach(s=>{const cur=$(s).value;$(s).innerHTML=sesOptions(cur,s==='#mSes');if(!D.sessions.some(x=>x.sid===cur)&&s!=='#mSes')$(s).value=(D.sessions[0]||{}).sid||''});
+  $('#aSesRow').hidden=!hasSes();$('#tSes').hidden=!hasSes();$('#mSes').hidden=!hasSes();
+  const u=location.origin+'/?tl='+D.me.code;$('#regUrl').value=u;$('#waReg').href='https://wa.me/?text='+encodeURIComponent(`Register for videography duty${D.examName?' – '+D.examName:''} (${D.org}):\n${u}`);
+  render()}
+function render(){$$('section[data-v]').forEach(s=>s.hidden=s.dataset.v!==tab);$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  ({home:rHome,people:rPeople,assign:rAssign,msg:rMsg,att:rAtt})[tab]()}
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b||!D)return;tab=b.dataset.t;render();window.scrollTo(0,0)};
+async function save(items){const j=await api({action:'save',exam:examId,items});const bad=j.results.filter(r=>r.error);if(bad.length)toast(bad[0].error+(bad.length>1?` (+${bad.length-1} more)`:''),5000);return j}
+/* ---------- home ---------- */
+function filled(code,sid){return D.people.filter(p=>p.duties.some(d=>d.centre===code&&d.sid===sid)).length}
+function rHome(){const o=own();
+  const places=D.centres.reduce((a,c)=>a+needOf(c)*sidList().length,0),got=D.centres.reduce((a,c)=>a+sidList().reduce((x,sid)=>x+Math.min(needOf(c),filled(c.code,sid)),0),0);
+  $('#tiles').innerHTML=`<div><b>${o.length}</b><span>My people</span></div><div style="cursor:pointer" onclick="tab='people';$('#pf').value='new';render()"><b style="color:#2453c2">${o.filter(isNew).length}</b><span>New – to review</span></div><div><b>${o.filter(p=>p.inTeam).length}</b><span>In this exam's team</span></div><div><b>${o.filter(p=>p.duties.length).length}</b><span>With a duty</span></div><div><b>${got}/${places}</b><span>Places filled</span></div>`;
+  $('#cenList').innerHTML=D.centres.length?D.centres.map(c=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="code">${esc(c.code)}</span> <b>${esc(c.name)}</b><div class="small muted">${esc(c.address)}${c.incharge?' · In-charge: '+esc(c.incharge)+(c.mobile?' '+esc(c.mobile):''):''}</div>
+    ${sidList().map(sid=>{const f=filled(c.code,sid),n=needOf(c);return `<div class="small" style="margin-top:4px">${hasSes()?esc(sesLabel(sesOf(sid)))+': ':''}<b>${f}/${n}</b>${f<n?` <span style="color:var(--bad)">${n-f} needed</span>`:' ✓'}<div class="bar"><i style="width:${Math.min(100,Math.round(f/n*100))}%"></i></div></div>`}).join('')}</div>`).join('')
+    :'<div class="muted">The admin has not given you any centres for this exam yet.</div>';
+  $('#btnAuto').disabled=$('#btnPrint').disabled=!D.centres.length}
+$('#copyReg').onclick=async()=>{try{await navigator.clipboard.writeText($('#regUrl').value);toast('Link copied')}catch(e){$('#regUrl').select()}};
+$('#showQr').onclick=()=>{const b=$('#qrBox');b.hidden=!b.hidden;if(!b.hidden&&!b.firstChild){const qr=qrcode(0,'M');qr.addData($('#regUrl').value);qr.make();const n=qr.getModuleCount(),s=8,c=document.createElement('canvas');c.width=c.height=(n+8)*s;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(qr.isDark(r,k))x.fillRect((k+4)*s,(r+4)*s,s,s);c.style.width='220px';b.appendChild(c)}};
+/* ---------- people ---------- */
+function rPeople(){const q=$('#pq').value.trim().toLowerCase(),f=$('#pf').value;
+  const l=own().filter(p=>(f==='all'||(f==='new'&&isNew(p))||(f==='team'&&p.inTeam)||(f==='notteam'&&!p.inTeam&&p.status!=='rejected')||(f==='rejected'&&p.status==='rejected'))&&(!q||[p.name,p.mobile,p.id,p.father].join(' ').toLowerCase().includes(q)));
+  $('#pList').innerHTML=l.map(p=>`<div class="person" data-rid="${esc(p.rid)}">${photo(p)}<div class="i"><b>${esc(p.name)}</b> ${statusPill(p)}<div class="small muted">${esc(p.id)} · <a href="tel:${esc(p.mobile)}">${esc(p.mobile)}</a> · ${esc(p.policeStation)}${p.aadhaarLast4?' · Aadhaar …'+esc(p.aadhaarLast4):''}</div>
+    ${p.status==='rejected'&&p.rejectReason?`<div class="small" style="color:var(--bad)">${esc(p.rejectReason)}</div>`:''}
+    ${p.duties.length?`<div class="small">${p.duties.map(d=>esc((hasSes()?sesLabel(sesOf(d.sid))+' → ':'')+d.centre)).join('<br>')}</div>`:''}
+    <div class="acts">${p.status!=='rejected'?(p.inTeam?`<button class="btn sm ok" data-a="out">✓ In team</button>`:`<button class="btn sm" data-a="in">＋ Add to team</button>`):''}
+    ${D.me.canApprove&&isNew(p)?'<button class="btn sm ok" data-a="approve">✓ Approve</button>':''}${D.me.canApprove&&p.status!=='rejected'?'<button class="btn sm bad" data-a="reject">✗ Reject</button>':''}${D.me.canApprove&&p.status==='rejected'?'<button class="btn sm" data-a="approve">Approve again</button>':''}</div></div></div>`).join('')||'<div class="muted">Nobody here yet. Share your registration link from Home.</div>'}
+$('#pq').oninput=rPeople;$('#pf').onchange=rPeople;
+$('#pList').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const p=D.people.find(x=>x.rid===b.closest('[data-rid]').dataset.rid);const a=b.dataset.a;
+  if(a==='in'||a==='out'){if(a==='out'&&p.duties.some(d=>myCodes().has(d.centre))){modal(`<h3 style="margin-top:0">Remove ${esc(p.name)} from the team?</h3><p class="small">Their duties at your centres will be cleared.</p>`,[['Remove',async()=>{await setTeam(p,false)},'bad'],['Cancel']]);return}await setTeam(p,a==='in');return}
+  if(a==='approve'){b.disabled=true;const j=await save([{rid:p.rid,status:'reviewed'}]).catch(err=>toast(err.message));if(j&&j.results[0].ok){p.status='reviewed';p.rejectReason='';toast(p.name+' approved')}rPeople();return}
+  if(a==='reject')modal(`<h3 style="margin-top:0">Reject ${esc(p.name)}?</h3><p class="small muted">The person sees this reason when they open their correction link.</p><select id="rjPick"><option>Photo is not clear – please upload a clear passport-style photo</option><option>Name or father's name looks wrong – please check</option><option>Aadhaar photo is not clear – please upload again</option><option>Mobile number is not reachable – please correct it</option><option>Duplicate registration</option><option value="">Other (type below)</option></select><textarea id="rjText" rows="2" placeholder="Reason" style="margin-top:6px"></textarea>`,
+    [['Reject',async m=>{const reason=(m.querySelector('#rjText').value.trim()||m.querySelector('#rjPick').value).slice(0,300);if(!reason){toast('Enter a reason');return false}
+      const j=await save([{rid:p.rid,status:'rejected',rejectReason:reason,inTeam:false,duties:[],centre:''}]).catch(err=>{toast(err.message)});if(j&&j.results[0].ok){p.status='rejected';p.rejectReason=reason;p.duties=p.duties.filter(d=>!myCodes().has(d.centre));p.inTeam=p.duties.length>0}rPeople()},'bad'],['Cancel']])};
+async function setTeam(p,v){const it={rid:p.rid,inTeam:v};if(!v){it.duties=[];it.centre=''}
+  const j=await save([it]).catch(err=>toast(err.message));if(j&&j.results[0].ok){p.inTeam=v;if(!v){p.duties=p.duties.filter(d=>!myCodes().has(d.centre));p.inTeam=p.duties.length>0}}rPeople()}
+/* ---------- assign ---------- */
+function rAssign(){const sid=hasSes()?$('#aSes').value:'';
+  $('#aNeed').innerHTML=D.centres.length?D.centres.map(c=>{const f=filled(c.code,sid),n=needOf(c);return `<div class="small" style="margin:3px 0"><span class="code">${esc(c.code)}</span> ${esc(c.name.slice(0,40))}: <b>${f}/${n}</b>${f<n?` <span style="color:var(--bad)">${n-f} needed</span>`:' ✓'}</div>`}).join(''):'<div class="muted">No centres given to you yet.</div>';
+  const team=own().filter(p=>p.inTeam&&p.status!=='rejected');
+  $('#aList').innerHTML=team.map(p=>{const mine=p.duties.find(d=>d.sid===sid&&myCodes().has(d.centre)),other=p.duties.find(d=>d.sid===sid&&!myCodes().has(d.centre));
+    return `<div class="person" data-rid="${esc(p.rid)}">${photo(p)}<div class="i"><b>${esc(p.name)}</b> ${isNew(p)?'<span class="pill p-n">NEW</span>':''}<div class="small muted">${esc(p.mobile)} · ${p.duties.length} dut${p.duties.length===1?'y':'ies'}</div>
+    ${other?`<div class="small muted">Admin placed at ${esc(other.centre)} for this shift</div>`:`<select data-c><option value="">— No centre —</option>${D.centres.map(c=>`<option value="${esc(c.code)}" ${mine&&mine.centre===c.code?'selected':''}>${esc(c.code)} · ${esc(c.name.slice(0,30))}</option>`).join('')}</select>`}</div></div>`}).join('')||'<div class="muted">Nobody in your team yet. Go to <b>My people</b> and press ＋ Add to team.</div>'}
+$('#aSes').onchange=rAssign;
+$('#aList').onchange=async e=>{if(!e.target.matches('[data-c]'))return;const p=D.people.find(x=>x.rid===e.target.closest('[data-rid]').dataset.rid);const sid=hasSes()?$('#aSes').value:'';
+  const mine=p.duties.filter(d=>myCodes().has(d.centre)&&d.sid!==sid);if(e.target.value)mine.push({sid,centre:e.target.value});
+  e.target.disabled=true;const j=await save([{rid:p.rid,duties:mine,centre:hasSes()?undefined:e.target.value}]).catch(err=>toast(err.message));
+  if(j&&j.results[0].ok){p.duties=[...p.duties.filter(d=>!myCodes().has(d.centre)),...mine];p.inTeam=true;toast(e.target.value?`${p.name} → ${e.target.value}`:'Centre removed')}rAssign()};
+/* auto-assign */
+$('#btnAuto').onclick=()=>{const plan=autoPlan();
+  modal(`<h3 style="margin-top:0">⚡ Auto-assign</h3><p class="small">Fills empty places at your centres from your team (approved and new people, not rejected). Duties you already gave stay as they are.</p>
+    <p><b>${plan.changes.length} duties will be added.</b>${plan.short?`<br><span style="color:var(--bad)">${plan.short} places still empty – add more people to your team.</span>`:''}</p>`,
+    plan.changes.length?[['Apply',async()=>{const byRid=new Map();plan.changes.forEach(c=>{const p=D.people.find(x=>x.rid===c.rid);if(!byRid.has(c.rid))byRid.set(c.rid,p.duties.filter(d=>myCodes().has(d.centre)).slice());byRid.get(c.rid).push({sid:c.sid,centre:c.centre})});
+      const items=[...byRid].map(([rid,duties])=>({rid,duties,centre:hasSes()?undefined:duties[0].centre}));await save(items).catch(err=>toast(err.message));await load();toast('Duties assigned')},'pri'],['Cancel']]:[['Close']])};
+function autoPlan(){const team=own().filter(p=>p.inTeam&&p.status!=='rejected');const st=new Map(D.people.map(p=>[p.rid,p.duties.map(d=>({...d}))]));const changes=[];let short=0;
+  const dateOf=sid=>(sesOf(sid)||{}).date||'';
+  for(const sid of sidList())for(const c of D.centres){let have=[...st.values()].filter(ds=>ds.some(d=>d.sid===sid&&d.centre===c.code)).length;
+    while(have<needOf(c)){const cand=team.filter(p=>!st.get(p.rid).some(d=>d.sid===sid));if(!cand.length){short+=needOf(c)-have;break}
+      const sc=p=>{const ds=st.get(p.rid);let s=-ds.length*10;const sd=ds.filter(d=>dateOf(d.sid)===dateOf(sid));if(sd.some(d=>d.centre===c.code))s+=100;else if(sd.length)s-=40;return s+Math.random()};
+      cand.sort((a,b)=>sc(b)-sc(a));const p=cand[0];st.get(p.rid).push({sid,centre:c.code});changes.push({rid:p.rid,sid,centre:c.code});have++}}
+  return {changes,short}}
+/* print */
+$('#btnPrint').onclick=()=>{let h=`<h1 style="font-size:17px">${esc(D.org)} – ${esc(D.examName)}</h1><div>Team leader: ${esc(D.me.name)} (${esc(D.me.mobile)})</div>`;
+  for(const sid of sidList()){if(hasSes())h+=`<h2>${esc(sesLabel(sesOf(sid)))}</h2>`;
+    h+='<table><tr><th>Centre</th><th>ID</th><th>Name</th><th>Father</th><th>Mobile</th><th>Signature</th></tr>';
+    D.centres.forEach(c=>D.people.filter(p=>p.duties.some(d=>d.sid===sid&&d.centre===c.code)).forEach(p=>{h+=`<tr><td>${esc(c.code)} – ${esc(c.name)}</td><td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>${esc(p.father)}</td><td>${esc(p.mobile)}</td><td style="width:110px"></td></tr>`}));h+='</table>'}
+  $('#print').innerHTML=h;window.print()};
+/* ---------- messages ---------- */
+const DEF_TPL=`Namaste {name} ji,\n\nYour duty as videographer for *{exam}*:\n{duties}\n\nYour ID: {id}\nYour duties with Google Maps: {duties_link}\nPlease reach the centre 1 hour before the shift with your ID card and a government photo ID.\n\n– {org}`;
+const waNum=m=>{const d=String(m||'').replace(/\D/g,'');return d.length===10?'91'+d:''};
+function msgFor(p,sid){const ds=p.duties.filter(d=>!sid||d.sid===sid);
+  const dl=ds.map(d=>{const se=sesOf(d.sid),c=cenOf(d.centre)||{name:''};return `• ${se?sesLabel(se)+'\n  ':''}${d.centre} – ${c.name}${c.address?', '+c.address:''}`}).join('\n');
+  const first=cenOf((ds[0]||{}).centre)||{};const L=p.links||{};
+  return (D.msgDuty||DEF_TPL).replace(/\{name\}/g,p.name).replace(/\{id\}/g,p.id).replace(/\{father\}/g,p.father).replace(/\{exam\}/g,D.examName).replace(/\{org\}/g,D.org).replace(/\{duties\}/g,dl)
+    .replace(/\{centre\}/g,first.code?first.code+' – '+first.name:'').replace(/\{duties_link\}/g,L.duties?location.origin+'/?edit='+L.duties+'&view=duties':'').replace(/\{card_link\}/g,L.card?location.origin+'/id?t='+L.card:'').replace(/\{edit_link\}/g,L.duties?location.origin+'/?edit='+L.duties:'')}
+function rMsg(){const sid=$('#mSes').value,show=$('#mShow').value;
+  const l=own().filter(p=>p.status!=='rejected'&&p.duties.some(d=>!sid||d.sid===sid)&&(show==='all'||!p.sentAt));
+  $('#mList').innerHTML=l.map(p=>{const n=waNum(p.mobile);return `<div class="person" data-rid="${esc(p.rid)}">${photo(p)}<div class="i"><b>${esc(p.name)}</b> ${p.sentAt?'<span class="pill p-ok">sent</span>':''}<div class="small muted">${esc(p.mobile)}</div>
+    <div class="acts">${n?`<a class="btn sm wa" data-wa href="https://wa.me/${n}?text=${encodeURIComponent(msgFor(p,sid))}" target="_blank" rel="noopener">WhatsApp</a>`:'<span class="small" style="color:var(--bad)">No valid mobile</span>'}<button class="btn sm" data-copy>Copy text</button></div></div></div>`}).join('')||`<div class="muted">${show==='unsent'?'Everyone with a duty has been messaged.':'Nobody has a duty yet.'}</div>`}
+$('#mSes').onchange=rMsg;$('#mShow').onchange=rMsg;
+$('#mList').onclick=async e=>{const row=e.target.closest('[data-rid]');if(!row)return;const p=D.people.find(x=>x.rid===row.dataset.rid);
+  if(e.target.closest('[data-copy]')){try{await navigator.clipboard.writeText(msgFor(p,$('#mSes').value));toast('Message copied')}catch(err){toast('Could not copy')}}
+  if(e.target.closest('[data-wa]')){p.sentAt=new Date().toISOString();save([{rid:p.rid,sentAt:true}]).catch(()=>{});setTimeout(rMsg,400)}};
+/* ---------- attendance ---------- */
+function rAtt(){const sid=hasSes()?$('#tSes').value:'';
+  $('#tList').innerHTML=D.centres.map(c=>{const ppl=D.people.filter(p=>p.duties.some(d=>d.sid===sid&&d.centre===c.code));const pr=ppl.filter(p=>p.checkins.includes(sid)).length;
+    return `<div class="card"><h3><span class="code">${esc(c.code)}</span> ${esc(c.name)} <span class="pill ${pr===ppl.length&&ppl.length?'p-ok':'p-m'}">${pr}/${ppl.length} present</span></h3>${ppl.map(p=>{const on=p.checkins.includes(sid);
+      return `<div class="person" data-rid="${esc(p.rid)}">${photo(p)}<div class="i"><b>${esc(p.name)}</b><div class="small muted">${esc(p.id)} · <a href="tel:${esc(p.mobile)}">${esc(p.mobile)}</a></div></div><button class="btn sm ${on?'ok':''}" data-att="${on?0:1}">${on?'✓ Present':'Mark present'}</button></div>`}).join('')||'<div class="small muted">Nobody on duty here in this shift.</div>'}</div>`}).join('')||'<div class="card muted">No centres given to you yet.</div>'}
+$('#tSes').onchange=rAtt;
+$('#tList').onclick=async e=>{const b=e.target.closest('[data-att]');if(!b)return;const p=D.people.find(x=>x.rid===b.closest('[data-rid]').dataset.rid);const sid=hasSes()?$('#tSes').value:'';b.disabled=true;
+  try{const j=await api({action:'checkin',exam:examId,rid:p.rid,sid,present:b.dataset.att==='1'});p.checkins=j.checkins}catch(err){toast(err.message)}rAtt()};
+/* ---------- start ---------- */
+if(new URLSearchParams(location.search).get('invite')){$('#vSetup').hidden=false}else load().then(()=>{if(!D)showLogin()});
+</script>
+</body>
+</html>

@@ -41,6 +41,7 @@ function collection(name) {
     },
     async findOneAndUpdate(filter, upd, opts = {}) { await api.updateOne(filter, upd, opts); return clone(rows.find((x) => match(x, filter))); },
     async deleteMany(filter) { let n = 0; for (let i = rows.length - 1; i >= 0; i--) if (match(rows[i], filter)) { rows.splice(i, 1); n++; } return { deletedCount: n }; },
+    async updateMany(filter, upd) { const ids = rows.filter((x) => match(x, filter)); for (const r of ids) { Object.assign(r, clone(upd.$set || {})); for (const k of Object.keys(upd.$unset || {})) delete r[k]; } return { matchedCount: ids.length }; },
     async deleteOne(filter) { const i = rows.findIndex((x) => match(x, filter)); if (i >= 0) rows.splice(i, 1); return { deletedCount: i >= 0 ? 1 : 0 }; },
   };
   return api;

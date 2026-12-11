@@ -26,6 +26,9 @@ export async function getDb() {
       db.collection('assign').createIndex({ rid: 1 }),
       db.collection('ratelimits').createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection('audit').createIndex({ at: -1 }),
+      db.collection('people').createIndex({ leader: 1 }),
+      db.collection('leaders').createIndex({ lid: 1 }, { unique: true }),
+      db.collection('leaders').createIndex({ code: 1 }, { unique: true }),
     ]).catch((e) => { indexesReady = null; console.error('index error', e); });
   }
   return db;
@@ -35,6 +38,7 @@ export const people = async () => (await getDb()).collection('people');
 export const meta = async () => (await getDb()).collection('meta');
 export const assigns = async () => (await getDb()).collection('assign');
 export const exams = async () => (await getDb()).collection('exams');
+export const leaders = async () => (await getDb()).collection('leaders');
 
 export async function getMeta(id, fallback = null) {
   const doc = await (await meta()).findOne({ _id: id });

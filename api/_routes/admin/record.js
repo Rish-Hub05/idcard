@@ -56,6 +56,7 @@ export default async function handler(req, res) {
     const KEEP_CASE = ['email', 'status', 'source', 'createdAt', 'selfEditedAt', 'dob', 'photoFile', 'rejectReason'];
     for (const [k, max] of Object.entries(PERSON_TEXT)) if (b[k] != null) { const v = clean(b[k], max); doc[k] = k === 'email' ? v.toLowerCase() : KEEP_CASE.includes(k) ? v : v.toUpperCase(); }
     doc.order = Number(b.order) || existing?.order || Date.now();
+    if ('leader' in b) doc.leader = /^[\w-]{1,40}$/.test(String(b.leader || '')) ? String(b.leader) : '';
     doc.extra = {};
     if (b.extra && typeof b.extra === 'object') for (const [k, v] of Object.entries(b.extra).slice(0, 20)) { const kk = clean(k, 40).toUpperCase(); if (kk) doc.extra[kk] = clean(v, 200).toUpperCase(); }
     const aad = digits(b.aadhaar);

@@ -159,6 +159,7 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
   <span id="storeBadge" class="store">Connecting…</span>
   <button class="btn sm api-only" id="btnShare">🔗 Registration link</button>
   <button class="btn sm api-only" id="btnRefresh" title="Check for new registrations">⟳ Refresh</button>
+  <button class="btn sm api-only" id="btnLeaders" title="Team leaders who share the form and assign their own people">🧑‍💼 Team leaders</button>
   <button class="btn sm api-only" id="btnViewer" title="Give someone view-only access">👁 Viewer access</button>
   <button class="btn sm api-only" id="btnAudit" title="Activity log">🛡 Log</button>
   <button class="btn sm api-only" id="btnLogout">Log out</button><span id="saveNote" class="small" style="color:var(--ok);font-weight:600;opacity:0;transition:opacity .3s"></span>
@@ -202,6 +203,7 @@ tr.newrow td{background:color-mix(in srgb,#2563eb 6%,transparent)}
     <span class="sesPick" style="margin-left:8px" hidden>Date &amp; shift: <select id="activeSes" style="width:auto;max-width:250px"></select></span>
     <span style="margin-left:8px">Assign selected to:</span>
     <select id="bulkCentre" style="width:auto;max-width:260px"></select>
+    <select id="bulkLeader" class="api-only" style="width:auto;max-width:220px" title="Move the ticked people to a team leader"></select>
     <span id="selInfo" style="margin-left:auto"></span>
   </div>
   <div class="tablewrap"><table id="tbl"></table></div>
@@ -568,6 +570,7 @@ const FONT="Inter, 'Noto Sans Devanagari', Arial, sans-serif";
 /* ================= state ================= */
 let records=[]; let S={...DEFAULTS}; let centres=[]; const selected=new Set();
 let store=null;
+let LEADERS=[];const leaderName=lid=>(LEADERS.find(l=>l.lid===lid)||{}).name||'(removed)';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g,'');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -662,6 +665,7 @@ async function initStore(){
   if(API){document.body.classList.add('api');
     try{const a=await (await fetch('/api/admin/login')).json();if(!a.authed){showLogin();$('#storeBadge').textContent='Not logged in';return}}catch(e){$('#storeBadge').textContent='Server not reachable';toast('Cannot reach the server');return}
     s=apiStore();try{data=await s.load()}catch(e){toast(e.message);$('#storeBadge').textContent='Could not load data';return}
+    if(typeof loadLeaders==='function')await loadLeaders();
   } else {
   try{s=await Promise.race([cloudStore(),new Promise(r=>setTimeout(()=>r(null),11000))])}catch(e){s=null}
   if(s){try{data=await s.load()}catch(e){console.warn(e);s=null}}
@@ -777,7 +781,8 @@ function centreOptions(sel,blank='— No centre —'){return `<option value="">$
 /* ================= render: records ================= */
 function renderFilter(){const f=$('#filter'),cur=f.value||'all';
   f.innerHTML=`<option value="all">No filter</option>${records.some(isNew)?`<option value="new">🆕 New &amp; edited (${records.filter(isNew).length})</option>`:''}<option value="sel">Selected only</option><option value="team">In this exam's team</option><option value="notteam">Not in team</option><option value="assigned">${sessions.length?'With a duty':'With a centre'}</option><option value="unassigned">${sessions.length?'No duty':'No centre'}</option><option value="pending">Card not issued</option><option value="issued">Card issued</option><option value="check">Needs checking</option><option value="rejected">Rejected</option>`+
-   centres.map(c=>`<option value="c:${esc(c.code)}">Centre ${esc(c.code)}</option>`).join('');f.value=cur;if(!f.value)f.value='all';
+   (API&&LEADERS.length?LEADERS.map(l=>`<option value="tl:${esc(l.lid)}">🧑‍💼 ${esc(l.name)}</option>`).join('')+'<option value="tl:">🧑‍💼 No team leader</option>':'')+centres.map(c=>`<option value="c:${esc(c.code)}">Centre ${esc(c.code)}</option>`).join('');f.value=cur;
+  if(API)$('#bulkLeader').innerHTML='<option value="__">Move selected to team leader…</option>'+LEADERS.map(l=>`<option value="${esc(l.lid)}">${esc(l.name)}</option>`).join('')+'<option value="">— No team leader —</option>';if(!f.value)f.value='all';
   $('#bulkCentre').innerHTML='<option value="__">Choose centre…</option>'+centreOptions('','— Remove centre —');
   const ap=$('.sesPick');ap.hidden=!sessions.length;if(sessions.length){if(activeSid&&!sessionOf(activeSid))activeSid=sessions[0].sid;
     $('#activeSes').innerHTML='<option value="">All dates & shifts (view only)</option>'+sessions.map(se=>`<option value="${se.sid}">${esc(sesLabel(se,{time:true}))}</option>`).join('');$('#activeSes').value=activeSid}}
@@ -799,6 +804,7 @@ function visible(){
     if(f==='issued'&&!r.issuedAt)return false;
     if(f==='check'&&!issuesCache.has(r.rid))return false;
     if(f.startsWith('c:')&&!atCentre(r,f.slice(2),activeSid))return false;
+    if(f.startsWith('tl:')&&(r.leader||'')!==f.slice(3))return false;
     if(qq){const hay=norm([r.id,r.name,r.father,r.mobile,r.policeStation,r.address,...dutiesOf(r).map(d=>d.centre)].join(' '));if(!hay.includes(qq))return false}
     return true;
   });
@@ -823,7 +829,7 @@ function renderTable(){
   for(const r of v){const s=selected.has(r.rid);const iss=issuesCache.get(r.rid);
     h+=`<tr class="${s?'sel':''} ${isNew(r)?'newrow':''}" data-rid="${r.rid}"><td><input type="checkbox" class="rchk" ${s?'checked':''}></td>
     <td class="ph">${r.photo?`<img src="${esc(thumb(r.photo))}" data-ph title="Change photo" loading="lazy">`:`<div class="noph" data-ph title="Add photo (optional)">+</div>`}</td>
-    <td class="small">${esc(r.id)}</td><td><b>${esc(r.name)}</b>${r.status==='new'?' <span class="pill new">NEW</span>':r.status==='edited'?' <span class="pill warn" title="The person corrected their details">EDITED</span>':r.status==='rejected'?` <span class="pill bad" title="${esc(r.rejectReason||'')}">REJECTED</span>`:''}</td><td><button class="btn sm tm ${isTeam(r)?'in':''}" data-team title="${isTeam(r)?'Click to remove from this exam\'s team':'Click to add to this exam\'s team'}">${isTeam(r)?'✓ In team':'＋ Add'}</button></td><td>${esc(r.father)}</td>
+    <td class="small">${esc(r.id)}</td><td><b>${esc(r.name)}</b>${r.status==='new'?' <span class="pill new">NEW</span>':r.status==='edited'?' <span class="pill warn" title="The person corrected their details">EDITED</span>':r.status==='rejected'?` <span class="pill bad" title="${esc(r.rejectReason||'')}">REJECTED</span>`:''}${API&&r.leader?`<div class="small muted">🧑‍💼 ${esc(leaderName(r.leader))}</div>`:''}</td><td><button class="btn sm tm ${isTeam(r)?'in':''}" data-team title="${isTeam(r)?'Click to remove from this exam\'s team':'Click to add to this exam\'s team'}">${isTeam(r)?'✓ In team':'＋ Add'}</button></td><td>${esc(r.father)}</td>
     <td>${esc(r.mobile)}${iss?` <span class="pill warn" title="${esc(iss)}">check</span>`:''}</td><td class="small">${esc(r.policeStation)}</td>
     <td>${sessions.length&&!activeSid?dutyChips(r):`<select class="rcen">${centreOptions(dutyAt(r,activeSid))}</select>`}${sessions.length&&activeSid&&dutiesOf(r).length?`<div class="small muted" style="margin-top:3px">${dutiesOf(r).length} dut${dutiesOf(r).length>1?'ies':'y'} total</div>`:''}</td>
     <td>${r.issuedAt?`<span class="pill ok">Issued ${esc(fmtDate(r.issuedAt))}</span>`:'<span class="pill no">Pending</span>'}</td>
@@ -1032,7 +1038,7 @@ function renderCentres(){
       :(ppl.length?`<ul class="small">${ppl.map(p=>`<li>${esc(p.name)} <span class="muted">${esc(p.mobile||'')}</span></li>`).join('')}</ul>`:'');
     return `<div class="cbox"><div class="row" style="justify-content:space-between"><span class="code">${esc(c.code)}</span><span class="pill ${ppl.length?'ok':'no'}">${ppl.length} ${sessions.length?'people':'assigned'}</span></div>
     <div style="font-weight:700;margin-top:4px">${esc(c.name)}</div><div class="small muted">${esc(c.address||'')}</div>
-    <div class="small" style="margin-top:6px">In-charge: ${esc(c.incharge||'—')} ${c.mobile?'· '+esc(c.mobile):''}${c.rooms?` · ${c.rooms} rooms`:''}${c.phone?` · ☎ ${esc(c.phone)}`:''}${c.capacity?` · ${esc(c.capacity)} candidates`:''} · <b>needs ${needOf(c)}</b>/shift</div>
+    <div class="small" style="margin-top:6px">In-charge: ${esc(c.incharge||'—')} ${c.mobile?'· '+esc(c.mobile):''}${c.rooms?` · ${c.rooms} rooms`:''}${c.phone?` · ☎ ${esc(c.phone)}`:''}${c.capacity?` · ${esc(c.capacity)} candidates`:''} · <b>needs ${needOf(c)}</b>/shift${API&&c.leader?` · 🧑‍💼 <b>${esc(leaderName(c.leader))}</b>`:''}</div>
     ${list}
     <div class="row" style="margin-top:8px"><button class="btn sm" data-cedit="${i}">Edit</button><button class="btn sm" data-csel="${esc(c.code)}">Select these</button><button class="btn sm danger" data-cdel="${i}">Delete</button></div></div>`}).join('')||'<div class="empty">No centres yet.</div>';
   const un=records.filter(r=>!hasDuty(r));
@@ -1046,7 +1052,7 @@ $('#centreGrid').addEventListener('click',e=>{const b=e.target.closest('button')
 function editCentre(i){const c=i>=0?centres[i]:{code:'',name:'',address:'',incharge:'',mobile:'',rooms:''};
   const F=[['code','Centre code'],['name','Institution name'],['address','Address'],['incharge','In-charge'],['mobile','In-charge mobile'],['phone','Centre phone'],['rooms','Rooms'],['capacity','Candidate capacity'],['need','Videographers needed per shift']];
   showMsg(`<h3 style="margin-top:0">${i>=0?'Edit':'Add'} centre</h3>${F.map(([k,l])=>`<label class="f">${l}</label><input type="text" data-cf="${k}" value="${esc(c[k]??'')}">`).join('')}`,
-   [['Save',()=>{const n={};$$('[data-cf]').forEach(x=>n[x.dataset.cf]=safeText(x.value).toUpperCase());if(!n.code||!n.name){toast('Code and name are required');return}
+   [['Save',()=>{const n={};$$('[data-cf]').forEach(x=>n[x.dataset.cf]=safeText(x.value).toUpperCase());n.leader=c.leader||'';if(!n.code||!n.name){toast('Code and name are required');return}
      if(i>=0){const old=centres[i].code;centres[i]=n;if(old!==n.code)records.forEach(r=>{let ch=false;(r.duties||[]).forEach(d=>{if(d.centre===old){d.centre=n.code;ch=true}});if(r.centre===old){r.centre=n.code;ch=true}if(ch)saveRec(r)})}else centres.push(n);
      centres.sort((a,b)=>a.code.localeCompare(b.code));saveCentres();renderAll()},'pri'],['Cancel']]);}
 $('#btnCentreAdd').onclick=()=>editCentre(-1);
@@ -1082,7 +1088,7 @@ function cenRow(row,map,split){const get=k=>map[k]===undefined||map[k]===''?'':s
   name=name.replace(/[,\s]+$/,'');
   if(split&&!address&&name.includes(',')){const i=name.indexOf(',');address=name.slice(i+1).trim().replace(/^[,\s]+/,'');name=name.slice(0,i).trim()}
   const c={code:(/^\d+$/.test(code)&&code.length<5?code.padStart(5,'0'):code).toUpperCase(),name:name.toUpperCase(),address:address.toUpperCase(),incharge:get('incharge').toUpperCase(),
-    mobile:get('mobile').replace(/[^\d+]/g,'').slice(-13),phone:phone.slice(0,30),rooms:get('rooms').replace(/\D/g,''),capacity:get('capacity').replace(/\D/g,''),need:get('need').replace(/\D/g,'')};
+    mobile:get('mobile').replace(/[^\d+]/g,'').slice(-13),phone:phone.slice(0,30),rooms:get('rooms').replace(/\D/g,''),capacity:get('capacity').replace(/\D/g,''),need:get('need').replace(/\D/g,''),leader:''};
   return c}
 $('#fileCentres').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let aoa;
@@ -1747,10 +1753,57 @@ $('#btnViewer').onclick=async()=>{
 
 /* ================= AUDIT LOG ================= */
 $('#btnAudit').onclick=async()=>{try{const d=await apiFetch('/api/admin/audit');
-  const names={login:'Admin login','login-failed':'Wrong admin password',logout:'Logout',register:'New registration','self-edit':'Person corrected details','self-find-failed':'Failed registration lookup','add-person':'Person added','delete-person':'Person deleted','reset-links':'Links reset','status-reviewed':'Approved','status-rejected':'Rejected','status-new':'Marked new','exam-create':'Exam created','exam-update':'Exam updated','exam-delete':'Exam deleted',checkin:'Checked in','checkin-undo':'Check-in undone','viewer-login':'Viewer login','viewer-login-failed':'Wrong viewer password','viewer-settings':'Viewer access changed','checkin-login':'Check-in staff login','checkin-login-failed':'Wrong check-in PIN','view-aadhaar-photo':'Viewed Aadhaar photo','upload-aadhaar-photo':'Uploaded Aadhaar photo','delete-aadhaar-photo':'Deleted Aadhaar photos'};
+  const names={login:'Admin login','login-failed':'Wrong admin password',logout:'Logout',register:'New registration','self-edit':'Person corrected details','self-find-failed':'Failed registration lookup','add-person':'Person added','delete-person':'Person deleted','reset-links':'Links reset','status-reviewed':'Approved','status-rejected':'Rejected','status-new':'Marked new','exam-create':'Exam created','exam-update':'Exam updated','exam-delete':'Exam deleted',checkin:'Checked in','checkin-undo':'Check-in undone','viewer-login':'Viewer login','viewer-login-failed':'Wrong viewer password','viewer-settings':'Viewer access changed','checkin-login':'Check-in staff login','checkin-login-failed':'Wrong check-in PIN','view-aadhaar-photo':'Viewed Aadhaar photo','upload-aadhaar-photo':'Uploaded Aadhaar photo','delete-aadhaar-photo':'Deleted Aadhaar photos','tl-create':'Team leader added','tl-update':'Team leader changed','tl-reset':'Team leader password reset','tl-delete':'Team leader removed','tl-move':'People moved to team leader','tl-setup':'Team leader set password','tl-login':'Team leader login','tl-login-failed':'Wrong team leader password','tl-save':'Team leader changed duties/team'};
   const byRid=new Map(records.map(r=>[r.rid,r]));
   showMsg(`<h3 style="margin-top:0">🛡 Activity log</h3><p class="small muted">Last 300 events: logins, registrations, approvals, deletions and check-ins.</p><div style="max-height:60vh;overflow:auto"><table class="audit"><tr><th>When</th><th>What</th><th>Who / detail</th><th>IP</th></tr>${
-    d.rows.map(x=>`<tr><td>${esc(fmtDT(x.at))}</td><td>${esc(names[x.action]||x.action)}</td><td>${esc([x.id||(byRid.get(x.rid)||{}).name||'',x.name||'',x.reason||''].filter(Boolean).join(' · '))}</td><td class="muted">${esc(x.ip||'')}</td></tr>`).join('')}</table></div>`,[['Close']])}catch(e){toast(e.message)}};
+    d.rows.map(x=>`<tr><td>${esc(fmtDT(x.at))}</td><td>${esc(names[x.action]||x.action)}</td><td>${esc([x.id||(byRid.get(x.rid)||{}).name||'',x.name||'',x.by||'',x.count?x.count+' people':'',x.reason||''].filter(Boolean).join(' · '))}</td><td class="muted">${esc(x.ip||'')}</td></tr>`).join('')}</table></div>`,[['Close']])}catch(e){toast(e.message)}};
+
+/* ================= TEAM LEADERS ================= */
+async function loadLeaders(){if(!API)return;try{LEADERS=(await apiFetch('/api/admin/leaders?exam='+encodeURIComponent(examId))).leaders||[]}catch(e){LEADERS=[]}}
+const tlInvite=l=>location.origin+'/leader?invite='+encodeURIComponent(l.invite);
+const tlRegLink=l=>location.origin+'/?tl='+l.code;
+const waLink=(mobile,text)=>{const d=String(mobile||'').replace(/\D/g,'');return `https://wa.me/${d.length===10?'91'+d:''}?text=${encodeURIComponent(text)}`};
+async function openLeaders(){await loadLeaders();
+  const rows=LEADERS.map(l=>{const c=l.counts||{};return `<tr data-lid="${esc(l.lid)}"><td><b>${esc(l.name)}</b><div class="small muted">${esc(l.mobile)}</div>
+    <div class="small">${!l.active?'<span class="pill bad">Turned off</span>':l.ready?'<span class="pill ok">Active</span>'+(l.lastLogin?' <span class="muted">last login '+esc(fmtDT(l.lastLogin))+'</span>':''):'<span class="pill warn">Invite not used yet</span>'}</div></td>
+    <td class="small">${c.people||0} people${c.newCount?` · <b style="color:#2563eb">${c.newCount} new</b>`:''}<br>${c.team||0} in team · ${c.assigned||0} with duty<br><b>${c.centres||0}</b> centres this exam</td>
+    <td><div class="row" style="gap:4px">
+      ${l.invite&&l.active?`<a class="btn sm wa" target="_blank" rel="noopener" href="${esc(waLink(l.mobile,`Namaste ${l.name} ji,\nYou are a team leader for ${S.org||'us'}. Open this link once to set your password:\n${tlInvite(l)}\n\nAfter that log in at ${location.origin}/leader with your mobile number.`))}">📨 Send invite</a><button class="btn sm" data-tl="copyinv">Copy invite</button>`:''}
+      <button class="btn sm" data-tl="reg" title="Their own registration link – people who register here go to this team leader">🔗 Their form link</button>
+      <button class="btn sm" data-tl="centres">🏫 Centres</button>
+      <button class="btn sm" data-tl="list">👥 Show people</button>
+      <button class="btn sm" data-tl="more">⋯</button></div></td></tr>`}).join('');
+  showMsg(`<h3 style="margin-top:0">🧑‍💼 Team leaders</h3>
+   <div class="help" style="font-size:12.5px"><b>How it works:</b> 1) Add a team leader and press <b>📨 Send invite</b> – they set their own password. 2) Send them <b>their form link</b> (or they share it themselves) – everyone who registers through it is theirs. 3) Press <b>🏫 Centres</b> to give them schools for this exam. They then pick their team, assign their schools, send WhatsApp messages and take attendance at <b>${esc(location.origin)}/leader</b>. They cannot see Aadhaar numbers or photos, other leaders' people, settings or printing.</div>
+   <div class="row" style="margin:10px 0"><input type="text" id="tlName" placeholder="Name" style="flex:1;min-width:140px"><input type="text" id="tlMob" placeholder="Mobile (10 digits)" inputmode="numeric" style="width:170px"><button class="btn pri" id="tlAdd">＋ Add</button></div>
+   <div style="max-height:55vh;overflow:auto">${LEADERS.length?`<table class="audit" id="tlTbl"><tr><th>Team leader</th><th>Progress</th><th></th></tr>${rows}</table>`:'<p class="muted small">No team leaders yet.</p>'}</div>`,[['Close',()=>{renderAll()}]]);
+  $('#tlAdd').onclick=async()=>{try{await apiFetch('/api/admin/leaders',{method:'POST',body:JSON.stringify({name:safeText($('#tlName').value),mobile:$('#tlMob').value})});toast('Team leader added – now press 📨 Send invite');openLeaders()}catch(e){toast(e.message)}};
+  const tbl=$('#tlTbl');if(tbl)tbl.onclick=e=>{const b=e.target.closest('[data-tl]');if(!b)return;const l=LEADERS.find(x=>x.lid===b.closest('[data-lid]').dataset.lid);const a=b.dataset.tl;
+    if(a==='copyinv')copyText(tlInvite(l));
+    if(a==='reg')showMsg(`<h3 style="margin-top:0">${esc(l.name)}'s registration link</h3><p class="small muted">People who register through this link are added to ${esc(l.name)}'s list. The team leader also sees this link on their own page.</p><div class="row"><input readonly value="${esc(tlRegLink(l))}" style="flex:1"><button class="btn sm" onclick="copyText('${esc(tlRegLink(l))}')">Copy</button></div>
+      <div class="row" style="margin-top:8px"><a class="btn sm wa" target="_blank" rel="noopener" href="${esc(waLink(l.mobile,`Your registration link for videographers:\n${tlRegLink(l)}\nShare it with your people. Everyone who registers here comes to your list.`))}">Send to ${esc(l.name)} on WhatsApp</a></div><div id="tlQr" style="text-align:center;margin-top:10px"></div>`,[['Back',openLeaders]]),setTimeout(()=>{const q=qrCanvas(tlRegLink(l),400);q.style.width='170px';$('#tlQr')&&$('#tlQr').appendChild(q)},0);
+    if(a==='centres')tlCentres(l);
+    if(a==='list'){$('#msgModal').classList.remove('on');teamView='all';renderFilter();$('#filter').value='tl:'+l.lid;showView('records');renderTable()}
+    if(a==='more')showMsg(`<h3 style="margin-top:0">${esc(l.name)}</h3>
+      <label class="f"><input type="checkbox" id="tlAppr" ${l.canApprove?'checked':''}> Can approve / reject registrations</label>
+      <label class="f">Name</label><input type="text" id="tlEN" value="${esc(l.name)}"><label class="f">Mobile</label><input type="text" id="tlEM" value="${esc(l.mobile)}">
+      <div class="row" style="margin-top:12px"><button class="btn sm" id="tlReset" title="New invite link; old password stops working">🔑 Reset password (new invite)</button><button class="btn sm ${l.active?'danger':''}" id="tlOnOff">${l.active?'⏸ Turn off access':'▶ Turn access back on'}</button><button class="btn sm danger" id="tlDel">🗑 Remove</button></div>`,
+      [['Save',async()=>{try{await apiFetch('/api/admin/leaders',{method:'PUT',body:JSON.stringify({lid:l.lid,name:safeText($('#tlEN').value),mobile:$('#tlEM').value,canApprove:$('#tlAppr').checked})});toast('Saved')}catch(e){toast(e.message)}openLeaders()},'pri'],['Back',openLeaders]]);
+    if(a==='more'){
+      $('#tlReset').onclick=async()=>{try{await apiFetch('/api/admin/leaders',{method:'PUT',body:JSON.stringify({lid:l.lid,resetAccess:true})});toast('Done – send the new invite');openLeaders()}catch(e){toast(e.message)}};
+      $('#tlOnOff').onclick=async()=>{try{await apiFetch('/api/admin/leaders',{method:'PUT',body:JSON.stringify({lid:l.lid,active:!l.active})});toast(l.active?'Access turned off – logged out at once':'Access turned on');openLeaders()}catch(e){toast(e.message)}};
+      $('#tlDel').onclick=()=>showMsg(`<h3 style="margin-top:0">Remove ${esc(l.name)}?</h3><p class="small">Their people stay registered (with no team leader) and their centres become free. Duties stay as they are.</p>`,[['Remove',async()=>{try{await apiFetch('/api/admin/leaders?lid='+encodeURIComponent(l.lid),{method:'DELETE'});records.forEach(r=>{if(r.leader===l.lid)r.leader=''});centres.forEach(c=>{if(c.leader===l.lid)c.leader=''});toast('Removed')}catch(e){toast(e.message)}openLeaders()},'danger'],['Back',openLeaders]]);
+    }};
+}
+function tlCentres(l){if(!centres.length){toast('Add exam centres first (Centres & shifts)');return}
+  showMsg(`<h3 style="margin-top:0">Centres for ${esc(l.name)}</h3><p class="small muted">Tick the schools ${esc(l.name)} handles in <b>this exam</b>. A school can have only one team leader – ticking one that belongs to someone else moves it.</p>
+    <div class="row" style="margin-bottom:6px"><button class="btn sm" id="tlAllFree">Tick all free schools</button></div>
+    <div style="max-height:50vh;overflow:auto">${centres.map((c,i)=>`<label class="f" style="font-weight:400"><input type="checkbox" data-ci="${i}" ${c.leader===l.lid?'checked':''}> <b>${esc(c.code)}</b> ${esc(c.name.slice(0,44))}${c.leader&&c.leader!==l.lid?` <span class="pill warn">${esc(leaderName(c.leader))}</span>`:''}</label>`).join('')}</div>`,
+    [['Save',()=>{$$('[data-ci]').forEach(x=>{const c=centres[+x.dataset.ci];if(x.checked)c.leader=l.lid;else if(c.leader===l.lid)c.leader=''});saveCentres();renderAll();toast('Centres saved');setTimeout(openLeaders,300)},'pri'],['Back',openLeaders]]);
+  $('#tlAllFree').onclick=()=>$$('[data-ci]').forEach(x=>{if(!centres[+x.dataset.ci].leader)x.checked=true});}
+if(API){$('#btnLeaders').onclick=openLeaders;
+  $('#bulkLeader').onchange=async e=>{const v=e.target.value;if(v==='__')return;e.target.value='__';const rids=records.filter(r=>selected.has(r.rid)).map(r=>r.rid);if(!rids.length){toast('Tick people first');return}
+    try{await apiFetch('/api/admin/leaders?action=move',{method:'POST',body:JSON.stringify({rids,lid:v})});records.forEach(r=>{if(selected.has(r.rid))r.leader=v});toast(`${rids.length} moved to ${v?leaderName(v):'no team leader'}`);renderAll()}catch(err){toast(err.message)}}}
 
 /* ================= EDIT MODAL: review + links ================= */
 const aadDocCache=new Map();
@@ -2107,7 +2160,7 @@ function onShowView(v){if(v==='overview')renderOverview();if(v==='messages')rend
 const HELP={
   overview:{t:'What is this page?',s:['These boxes show where things stand: how many registered, waiting for review, with a duty, printed, etc. Click <b>To review</b> to jump straight to the people waiting.','<b>Duty coverage</b>: green = centre has enough people for that shift, orange = some missing, red = nobody yet. Click “auto-assign the rest” to fill gaps.','The getting-started list above ticks itself as you finish each step.']},
   quick:{t:'How to print cards (3 steps)',s:['<b>Pick people</b>: tap “Everyone with a centre”, or tap one or more centre boxes, or search one person. With shifts, first choose the date &amp; shift.','<b>Check</b> the card previews. Hover a card and press ✕ to leave someone out.','<b>Print</b>: “Print cards” opens the PDF – print at 100% / Actual size. Or “Save as PDF”.','<b>Order of cards</b>: print school-wise, shift-wise, by name, ID, registration order, police station or the order you picked. “Start a new sheet for” keeps each school/shift on its own sheet. “Skip first … places” uses a half-used sheet.','<span class="api-inline">Online: <b>More options → Publish digital cards</b> puts each person\'s card on their phone link (send it from Messages).</span>'],tip:'Rejected people are never printed. Printed people are marked “Issued”; after that they can no longer change their own details.'},
-  records:{t:'How to review and assign people',s:['People who register through your link appear with <span class="pill new">NEW</span>. Corrected ones show <span class="pill warn">EDITED</span>. Use the filter “New &amp; edited” to see only them.','Click <b>Edit</b> to check details and photo, then press <b>✓ Approve</b> or <b>✗ Reject…</b> (the person sees your reason and can fix it).','<b>First pick this exam\'s team:</b> switch to “All registered”, tick the people working this exam and press <b>＋ Add selected to team</b> (or the ＋ Add button in a row). After that the list shows only the team, and you assign centres from it.','To give a duty: choose the <b>Date &amp; shift</b> at the top, then pick a centre in each person\'s row – or tick several people and use “Assign selected to”.','Click <b>Edit</b> to also see the person\'s <b>Aadhaar card photos</b> (front &amp; back). Compare the number, name and date of birth with the card, then approve. You can delete the photos afterwards.','<span class="pill warn">check</span> means something looks wrong (same mobile/Aadhaar/name, or same photo). Hover it to see why.'],tip:'Faster: Centres &amp; shifts → ⚡ Auto-assign fills all duties for you.'},
+  records:{t:'How to review and assign people',s:['People who register through your link appear with <span class="pill new">NEW</span>. Corrected ones show <span class="pill warn">EDITED</span>. Use the filter “New &amp; edited” to see only them.','Click <b>Edit</b> to check details and photo, then press <b>✓ Approve</b> or <b>✗ Reject…</b> (the person sees your reason and can fix it).','<b>First pick this exam\'s team:</b> switch to “All registered”, tick the people working this exam and press <b>＋ Add selected to team</b> (or the ＋ Add button in a row). After that the list shows only the team, and you assign centres from it.','To give a duty: choose the <b>Date &amp; shift</b> at the top, then pick a centre in each person\'s row – or tick several people and use “Assign selected to”.','<b>Team leaders</b> (🧑‍💼 button at the top) can share their own form link and assign their own people to the schools you give them. Use the filter to see one team leader\'s people, or tick people and use “Move selected to team leader”.','Click <b>Edit</b> to also see the person\'s <b>Aadhaar card photos</b> (front &amp; back). Compare the number, name and date of birth with the card, then approve. You can delete the photos afterwards.','<span class="pill warn">check</span> means something looks wrong (same mobile/Aadhaar/name, or same photo). Hover it to see why.'],tip:'Faster: Centres &amp; shifts → ⚡ Auto-assign fills all duties for you.'},
   centres:{t:'How to set up centres and shifts',s:['<b>Dates &amp; shifts</b>: press “Add a day (2 shifts)” for each exam day. Change times in the table.','<b>Centres</b>: “Add centre”, or “Import centre list” from Excel or CSV. Any layout works: after choosing the file you see which column is which and a preview, and can fix a column before importing. Not sure? Press <b>⬇ Sample format</b> and fill that in.','On each centre press <b>Edit</b> and set “Videographers needed per shift”.','Press <b>⚡ Auto-assign</b> → Preview → Apply. It fills every centre fairly and keeps a person at one centre for the whole day. You can still change anyone by hand afterwards.'],tip:'New exam with different centres? Use ⚙ Exams → New exam (online) or “Remove all centres”.'},
   messages:{t:'How to send duty details on WhatsApp',s:['Check the message on the left – <code>{name}</code>, <code>{duties}</code> etc. are filled in automatically for each person.','Press the green <b>WhatsApp</b> button next to a person (or <b>▶ Send next</b>). WhatsApp opens with the message ready – just press Send.','The person is marked “sent”, so “Not sent yet” shows only who is left.','Day before the exam: choose “Day-before reminder”, set the list to “Everyone with a duty”, and send again.'],tip:'Online: add {card_link} so each person gets their digital ID card on the phone (publish cards first in Print cards → More options).'},
   attendance:{t:'How check-in works on exam day',s:['Press <b>🔑 Set staff PIN</b> once for this exam (or “Generate random PIN”).','Press <b>📲 Staff check-in link</b> and send that link + PIN to your staff at each centre.','Staff open the link, type the PIN once, then scan each videographer\'s card QR and tap <b>Mark present</b>.','This page updates every 30 seconds. You can also press <b>Mark</b> yourself for anyone.'],tip:'QR check-in needs cards printed with “QR code contains: Check-in link” (Card design → Back side) – that is the default online.'},

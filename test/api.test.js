@@ -5,15 +5,15 @@ process.env.DATA_KEY = 'a'.repeat(64);
 import assert from 'node:assert/strict';
 const router = (await import(new URL('../api/index.js', import.meta.url))).default;
 const { mockDb } = await import('../api/_lib/mockdb.js');
-let cookie = '', chk = '';
+let cookie = '', chk = '', tlc = '';
 async function call(path, { method = 'GET', body, query = {}, headers = {}, ip = '1.1.1.1' } = {}) {
   const h = router;
-  const req = { method, body, query: { ...query, __r: path.replace(/\.js$/, '') }, headers: { host: 'x.test', 'x-jv': '1', cookie: [cookie, chk].filter(Boolean).join('; '), 'x-forwarded-for': ip, ...headers }, socket: {} };
+  const req = { method, body, query: { ...query, __r: path.replace(/\.js$/, '') }, headers: { host: 'x.test', 'x-jv': '1', cookie: [cookie, chk, tlc].filter(Boolean).join('; '), 'x-forwarded-for': ip, ...headers }, socket: {} };
   let status = 200, out = '', hdr = {};
   const res = { set statusCode(v) { status = v; }, get statusCode() { return status; }, setHeader(k, v) { hdr[k.toLowerCase()] = v; }, end(b) { out = b; } };
   await h(req, res);
   const sc = hdr['set-cookie'];
-  if (sc) { const v = sc.split(';')[0]; if (v.startsWith('jv_admin=')) cookie = v.endsWith('=') ? '' : v; if (v.startsWith('jv_chk=')) chk = v.endsWith('=') ? '' : v; }
+  if (sc) { const v = sc.split(';')[0]; if (v.startsWith('jv_admin=')) cookie = v.endsWith('=') ? '' : v; if (v.startsWith('jv_chk=')) chk = v.endsWith('=') ? '' : v; if (v.startsWith('jv_tl=')) tlc = v.endsWith('=') ? '' : v; }
   if (/^image\//.test(hdr['content-type'] || '')) return { status, raw: out, hdr };
   return { status, data: out ? JSON.parse(out) : null, hdr };
 }
@@ -186,5 +186,70 @@ await t('my duties: lookup returns duties with Google Maps link and in-charge', 
   cookie = '';
   const d2 = await call('self.js', { method: 'POST', body: { action: 'duties', token: f.data.token }, ip: '12.1.1.2' });
   const du = d2.data.exams[0].duties[0]; assert.equal(du.centre, '08001'); assert.match(du.maps, /google\.com\/maps\/search/); assert.equal(du.incharge, 'UMRAO'); assert.equal(du.inchargeMobile, '9079646535');
+});
+await t('team leaders: invite, login, own people only, own centres only, audit', async () => {
+  await call('admin/login.js', { method: 'POST', body: { password: 'test-password-123' } });
+  const d0 = (await call('admin/data.js')).data; const ex = d0.examId;
+  const c1 = await call('admin/leaders.js', { method: 'POST', body: { name: 'ramesh', mobile: '9811111111' } }); assert.equal(c1.status, 200);
+  const c2 = await call('admin/leaders.js', { method: 'POST', body: { name: 'suresh', mobile: '9822222222' } });
+  assert.equal((await call('admin/leaders.js', { method: 'POST', body: { name: 'dup', mobile: '9811111111' } })).status, 409);
+  const L1 = c1.data.leader, L2 = c2.data.leader; assert.equal(L1.name, 'RAMESH'); assert.ok(L1.invite);
+  // centres: 08001 + 08002 for Ramesh, 08003 for Suresh
+  await call('admin/meta.js', { method: 'PUT', query: { key: 'centres', exam: ex }, body: { list: [{ code: '08001', name: 'A', leader: L1.lid }, { code: '08002', name: 'B', leader: L1.lid }, { code: '08003', name: 'C', leader: L2.lid }, { code: '08004', name: 'D', leader: '<x>' }] } });
+  const cs = (await call('admin/data.js', { query: { exam: ex } })).data.centres; assert.equal(cs.find((c) => c.code === '08004').leader, '');
+  await call('admin/meta.js', { method: 'PUT', query: { key: 'sessions', exam: ex }, body: { list: [{ sid: 's1', date: '2026-12-20', name: 'Shift 1', start: '09:00', end: '12:00' }, { sid: 's2', date: '2026-12-20', name: 'Shift 2', start: '14:00', end: '17:00' }] } });
+  // registration through the team leader's link is tagged
+  const cfg = await call('config.js', { query: { tl: L1.code } }); assert.equal(cfg.data.leader, 'RAMESH');
+  const r1 = await call('register.js', { method: 'POST', body: person({ name: 'tl person', mobile: '9700000001', aadhaar: aad('81234567890'), tl: L1.code }), ip: '20.0.0.1' }); assert.equal(r1.status, 200);
+  const r2 = await call('register.js', { method: 'POST', body: person({ name: 'other tl person', mobile: '9700000002', aadhaar: aad('81234567891'), tl: L2.code }), ip: '20.0.0.2' }); assert.equal(r2.status, 200);
+  const all = await mockDb.collection('people').find({}).toArray();
+  const p1 = all.find((x) => x.id === r1.data.id), p2 = all.find((x) => x.id === r2.data.id);
+  assert.equal(p1.leader, L1.lid); assert.equal(p2.leader, L2.lid);
+  cookie = '';
+  // not logged in
+  assert.equal((await call('leader.js', { method: 'POST', body: { action: 'data' } })).status, 401);
+  // invite: short password refused, then set
+  assert.equal((await call('leader.js', { method: 'POST', body: { action: 'setup', token: L1.invite, password: 'short' }, ip: '21.0.0.1' })).status, 400);
+  const su = await call('leader.js', { method: 'POST', body: { action: 'setup', token: L1.invite, password: 'ramesh-pass-1' }, ip: '21.0.0.1' }); assert.equal(su.status, 200); assert.ok(tlc);
+  // invite link cannot be reused
+  const tl1 = tlc; tlc = '';
+  assert.equal((await call('leader.js', { method: 'POST', body: { action: 'setup', token: L1.invite, password: 'hijack-pass-1' }, ip: '21.0.0.2' })).status, 400);
+  assert.equal((await call('leader.js', { method: 'POST', body: { action: 'login', mobile: '9811111111', password: 'wrong-pass' }, ip: '21.0.0.3' })).status, 401);
+  const li = await call('leader.js', { method: 'POST', body: { action: 'login', mobile: '9811111111', password: 'ramesh-pass-1' }, ip: '21.0.0.4' }); assert.equal(li.status, 200); assert.ok(tlc);
+  const d = await call('leader.js', { method: 'POST', body: { action: 'data', exam: ex } });
+  assert.equal(d.status, 200); assert.deepEqual(d.data.centres.map((c) => c.code).sort(), ['08001', '08002']);
+  assert.ok(d.data.people.some((x) => x.rid === p1.rid)); assert.ok(!d.data.people.some((x) => x.rid === p2.rid));
+  assert.ok(!JSON.stringify(d.data).includes(aad('81234567890'))); assert.ok(!('aadhaar' in d.data.people[0]));
+  // admin APIs stay closed
+  assert.equal((await call('admin/data.js')).status, 401);
+  // assign own person to own centre: ok; to someone else's centre: refused; someone else's person: refused
+  let s1 = await call('leader.js', { method: 'POST', body: { action: 'save', exam: ex, items: [{ rid: p1.rid, duties: [{ sid: 's1', centre: '08001' }] }] } });
+  assert.equal(s1.data.results[0].ok, true);
+  s1 = await call('leader.js', { method: 'POST', body: { action: 'save', exam: ex, items: [{ rid: p1.rid, duties: [{ sid: 's1', centre: '08003' }] }, { rid: p2.rid, inTeam: true }] } });
+  assert.ok(s1.data.results[0].error, JSON.stringify(s1.data)); assert.ok(s1.data.results[1].error);
+  const a1 = await mockDb.collection('assign').findOne({ _id: ex + ':' + p1.rid }); assert.equal(a1.duties[0].centre, '08001'); assert.equal(a1.inTeam, true);
+  // approve + reject
+  s1 = await call('leader.js', { method: 'POST', body: { action: 'save', exam: ex, items: [{ rid: p1.rid, status: 'reviewed' }] } }); assert.equal(s1.data.results[0].ok, true);
+  assert.equal((await mockDb.collection('people').findOne({ rid: p1.rid })).status, 'reviewed');
+  // check-in only for duties at own centres
+  assert.equal((await call('leader.js', { method: 'POST', body: { action: 'checkin', exam: ex, rid: p1.rid, sid: 's1', present: true } })).status, 200);
+  assert.equal((await call('leader.js', { method: 'POST', body: { action: 'checkin', exam: ex, rid: p2.rid, sid: 's1', present: true } })).status, 403);
+  // admin turns the leader off -> session ends at once
+  const tlSaved = tlc; tlc = '';
+  await call('admin/login.js', { method: 'POST', body: { password: 'test-password-123' } });
+  await call('admin/leaders.js', { method: 'PUT', body: { lid: L1.lid, canApprove: false } });
+  const lst = await call('admin/leaders.js', { query: { exam: ex } }); const row = lst.data.leaders.find((l) => l.lid === L1.lid);
+  assert.equal(row.counts.people, 1); assert.equal(row.counts.assigned, 1); assert.equal(row.counts.centres, 2); assert.equal(row.invite, null); assert.equal(row.ready, true);
+  const au = (await call('admin/audit.js')).data.rows; assert.ok(au.some((x) => x.action === 'tl-save' && x.by === 'TL RAMESH'));
+  await call('admin/leaders.js', { method: 'PUT', body: { lid: L1.lid, active: false } });
+  cookie = ''; tlc = tlSaved;
+  assert.equal((await call('leader.js', { method: 'POST', body: { action: 'data', exam: ex } })).status, 401);
+  // move + delete
+  await call('admin/login.js', { method: 'POST', body: { password: 'test-password-123' } });
+  await call('admin/leaders.js', { method: 'POST', query: { action: 'move' }, body: { rids: [p2.rid], lid: L1.lid } });
+  assert.equal((await mockDb.collection('people').findOne({ rid: p2.rid })).leader, L1.lid);
+  await call('admin/leaders.js', { method: 'DELETE', query: { lid: L1.lid } });
+  assert.equal((await mockDb.collection('people').findOne({ rid: p2.rid })).leader, '');
+  const cs2 = (await call('admin/data.js', { query: { exam: ex } })).data.centres; assert.ok(!cs2.some((c) => c.leader === L1.lid));
 });
 console.log(`\nAll ${pass} tests passed`);

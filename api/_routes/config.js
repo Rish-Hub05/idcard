@@ -1,15 +1,18 @@
 // Public: what the registration form needs (no personal data).
-import { getMeta } from '../_lib/db.js';
+import { getMeta, leaders } from '../_lib/db.js';
 import { ok, fail, onlyMethods, aadhaarDocMode } from '../_lib/util.js';
 
 export default async function handler(req, res) {
   if (!onlyMethods(req, res, ['GET'])) return;
   try {
     const s = (await getMeta('settings', {})) || {};
+    const tlCode = String(req.query?.tl || '').replace(/[^\w]/g, '').slice(0, 20);
+    const tl = tlCode ? await (await leaders()).findOne({ code: tlCode, active: true }) : null;
     ok(res, {
       open: s.regOpen !== false,
       selfEdit: s.selfEdit !== false,
       aadhaarDocs: aadhaarDocMode(s),
+      leader: tl ? tl.name : '',
       // the form has its own header (regOrg/regSubtitle); the card's organisation name is used only if that is empty
       org: s.regOrg || s.org || 'J.V. ENTERPRISES',
       subtitle: s.regOrg ? (s.regSubtitle || '') : (s.subtitle || ''),

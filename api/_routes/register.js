@@ -1,5 +1,5 @@
 // Public: self-registration with photo.
-import { people, getMeta, nextSeq } from '../_lib/db.js';
+import { people, getMeta, nextSeq, leaders } from '../_lib/db.js';
 import { ensureKeyMatches, ok, fail, onlyMethods, body, validatePerson, uploadImage, rateLimited, makeToken, setAadhaar, aadhaarHash, audit, sameOrigin, aadhaarDocMode, checkAadhaarDocs, deleteImage } from '../_lib/util.js';
 import { newId } from '../_lib/model.js';
 
@@ -35,6 +35,8 @@ export default async function handler(req, res) {
       await deleteImage(photo.publicId, photo.type); if (docs.aadhaarFrontId) await deleteImage(docs.aadhaarFrontId, 'authenticated');
       throw e;
     }
+    const tlCode = String(b.tl || '').replace(/[^\w]/g, '').slice(0, 20);
+    const tl = tlCode ? await (await leaders()).findOne({ code: tlCode, active: true }) : null;
     const seq = await nextSeq('regId');
     const prefix = String(settings.idPrefix || 'JV-').replace(/[^\w\-\/]/g, '').slice(0, 10);
     const doc = setAadhaar({
@@ -45,6 +47,7 @@ export default async function handler(req, res) {
       photoPublicId: photo.publicId,
       photoType: photo.type,
       ...docs,
+      leader: tl ? tl.lid : '',
       status: 'new',
       source: 'self',
       tokenVer: 0,
